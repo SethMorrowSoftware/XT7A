@@ -1,0 +1,101 @@
+# Builds the XT7-A engines and externals for Haiku x86_64 with
+# tools/build-haiku.sh, the script developers run (Haiku's own GCC against
+# an R1/beta5 sysroot, on Linux, with Haiku's helper libraries in lib/),
+# makes the IDE folder with tools/package.py, and tests both on Haiku
+# itself: tools/ci/haiku_vm.py starts Haiku R1/beta6 in QEMU, which runs
+# the server smoke test and starts the IDE on its own screen
+# (tools/ci/ide_smoke.py). The IDE and the engines are kept as artifacts;
+# release.yml puts the IDE in the release, and its Runtime/Haiku folder in
+# XT7-A-runtimes.zip.
+
+name: Build (Haiku)
+
+on:
+  push:
+    branches: [ main ]
+    paths-ignore: [ '*.md', 'docs/**', 'plans/**' ]
+  pull_request:
+    paths-ignore: [ '*.md', 'docs/**', 'plans/**' ]
+  workflow_dispatch:
+  workflow_call:
+
+# One group for each workflow that runs this one: a release (which calls
+# it) and CI on a push to main must not cancel each other (a release made
+# from main cancelled main's CI for 7.4.3)
+concurrency:
+  group: build-haiku-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Haiku x86_64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Install the build tools and QEMU
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential python3 perl \
+            bison flex pkg-config file zstd unzip qemu-system-x86 qemu-utils
+          # let QEMU use KVM
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Cache the prebuilt libraries and Haiku's compiler and sysroot
+        uses: actions/cache@v6
+        with:
+          path: |
+            prebuilt/downloads
+            prebuilt/haiku-additional-support/haiku-cross
+          key: haiku-x86_64-${{ hashFiles('prebuilt/versions/xt7a', 'tools/haiku_sysroot.py') }}
+
+      - name: Build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/build-haiku.sh
+
+      - name: Check the build output
+        run: python3 tools/ci/check_build_output.py haiku-x86_64-bin
+
+      - name: Make the IDE folder
+        run: python3 tools/package.py haiku-x86_64-bin --out XT7-A-haiku-x86_64
+
+      - name: Cache Haiku's image
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/xt7a-vm
+          key: haiku-vm-${{ hashFiles('tools/ci/haiku_vm.py') }}
+
+      - name: On Haiku, run the server smoke test and start the IDE
+        run: python3 tools/ci/haiku_vm.py XT7-A-haiku-x86_64 haiku-x86_64-bin
+
+      - name: Pack the IDE
+        run: tar -czf XT7-A-haiku-x86_64.tar.gz XT7-A-haiku-x86_64
+
+      - name: Upload the IDE
+        uses: actions/upload-artifact@v7
+        with:
+          name: XT7-A-haiku-x86_64
+          path: XT7-A-haiku-x86_64.tar.gz
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload the engines
+        uses: actions/upload-artifact@v7
+        with:
+          name: engines-haiku-x86_64
+          path: |
+            haiku-x86_64-bin
+            !haiku-x86_64-bin/*.dbg
+            !haiku-x86_64-bin/**/*.dbg
+          retention-days: 30

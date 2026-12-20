@@ -1,0 +1,9 @@
+Name: libpq
+Description: PostgreSQL libpq library
+Url: https://www.postgresql.org/
+Version: 14.10
+Requires: 
+Requires.private: 
+Cflags: -I/Users/xtdev/Cascade/Livecode-Community-9.6.3/livecode/ARM-libraries-arm64/postgresql/include
+Libs: -L/Users/xtdev/Cascade/Livecode-Community-9.6.3/livecode/ARM-libraries-arm64/postgresql/lib -lpq
+Libs.private:  -lpgcommon -lpgport -lm

@@ -1,0 +1,34 @@
+<?lc
+-- Directional isolates closed by more PDIs than they had, run by
+-- tools/ci/check_build_output.py --server-test. Each text in each direction
+-- must lay out; the unfixed bidi code read below its stack here.
+create stack "b"
+set the defaultStack to "b"
+create field "f"
+put numToCodepoint(0x2068) into tFSI
+put numToCodepoint(0x2069) into tPDI
+put numToCodepoint(0x2067) into tRLI
+repeat for each item tDir in "auto,ltr,rtl"
+  set the textDirection of field "f" to tDir
+  repeat for each item tCase in "1,2,3,4"
+    switch tCase
+      case 1
+        put ">>> " & tFSI & tPDI & tPDI & " <<<" into tText
+        break
+      case 2
+        put "a" & tRLI & "b" & tPDI & tPDI & tPDI & tPDI & "c" into tText
+        break
+      case 3
+        put tFSI & tPDI & tPDI & tFSI & tPDI & tPDI & tPDI & "x" into tText
+        break
+      case 4
+        put tRLI & tRLI & tPDI & tPDI & tPDI & tPDI & tPDI & tPDI & numToCodepoint(0x05D0) into tText
+        break
+    end switch
+    set the text of field "f" to tText
+    -- Laid out without a crash (the field's text is not compared: the
+    -- Windows server engine's field takes these characters differently)
+    put tDir & tCase & " " & (the formattedWidth of field "f" >= 0) & cr
+  end repeat
+end repeat
+?>

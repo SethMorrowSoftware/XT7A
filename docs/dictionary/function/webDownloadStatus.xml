@@ -1,0 +1,75 @@
+<doc>
+	<legacy_id>9005</legacy_id>
+	<name>webDownloadStatus</name>
+	<type>function</type>
+
+	<syntax>
+		<example>the webDownloadStatus of jobID</example>
+		<example>webDownloadStatus(jobID)</example>
+	</syntax>
+
+	<synonyms>
+	</synonyms>
+
+	<summary>Returns a status record for an engine download job.</summary>
+
+	<examples>
+<example>put the webDownloadStatus of tJobID into tStatus</example>
+<example><p>put webDownloadStatus(tJobID) into tStatus</p><p>put tStatus["bytes"] &amp; "/" &amp; tStatus["total"]</p></example>
+	</examples>
+
+	<history>
+		<introduced version="7.4.1">Added.</introduced>
+		<deprecated version=""></deprecated>
+		<removed version=""></removed>
+		
+		<experimental version=""></experimental>
+		<nonexperimental version=""></nonexperimental>
+	</history>
+
+	<objects>
+	</objects>
+
+	<platforms>
+		<mac/>
+		<windows/>
+		<linux/>
+	</platforms>
+
+	<classes>
+		<desktop/>
+		<server/>
+	</classes>
+
+	<security>
+		<network/>
+	</security>
+
+
+	<classification>
+		<category>Networks &amp; Communication</category>
+	</classification>
+
+	<references>
+		<command tag="webDownload">webDownload Command</command>
+		<function tag="webDownloads">webDownloads Function</function>
+		<function tag="webDownloadChildren">webDownloadChildren Function</function>
+		<message tag="webDownloadComplete">webDownloadComplete Message</message>
+	</references>
+
+	<description>
+	<p>Use the <b>webDownloadStatus</b> function to inspect a running or finished download started with <command tag="webDownload">webDownload</command>.</p>
+
+	<p><b>Parameters:</b></p>
+	<p><i>jobID</i> - The job ID returned in <b>it</b> by the <command tag="webDownload">webDownload</command> command.</p>
+
+	<p><b>Return Value:</b></p>
+	<p>The function returns an array with the following keys:</p>
+	<p><i>state</i> - one of <i>queued</i>, <i>connecting</i>, <i>downloading</i>, <i>paused</i>, <i>verifying</i>, <i>complete</i>, <i>cancelled</i>, <i>timeout</i> or <i>error</i>. An ID that does not match any job reports state <i>unknown</i>.</p>
+	<p><i>bytes</i> - bytes received so far, including any portion resumed from a previous attempt.</p>
+	<p><i>total</i> - total expected bytes reported by the server, or a very large number while the size is still unknown.</p>
+	<p><i>error</i> - a short error description when <i>state</i> is <i>error</i> or <i>timeout</i>, otherwise empty.</p>
+	<p><i>url</i> - the URL the job is fetching.</p>
+	<p><i>localPath</i> - the local file the job writes to when it completes.</p>
+	</description>
+</doc>

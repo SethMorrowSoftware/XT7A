@@ -1,0 +1,69 @@
+<doc>
+	<legacy_id>9008</legacy_id>
+	<name>webDownloadComplete</name>
+	<type>message</type>
+
+	<syntax>
+		<example>on webDownloadComplete jobID, state, localPath</example>
+	</syntax>
+
+	<synonyms>
+	</synonyms>
+
+	<summary>Sent to the object that issued a webDownload command when the job finishes.</summary>
+
+	<examples>
+<example><p>on webDownloadComplete pID, pState, pPath</p><p>  if pState is "complete" then</p><p>    answer "Saved to" && pPath</p><p>  else</p><p>    answer error "Download ended:" && pState</p><p>  end if</p><p>end webDownloadComplete</p></example>
+	</examples>
+
+	<history>
+		<introduced version="7.4.1">Added.</introduced>
+		<deprecated version=""></deprecated>
+		<removed version=""></removed>
+		
+		<experimental version=""></experimental>
+		<nonexperimental version=""></nonexperimental>
+	</history>
+
+	<objects>
+	</objects>
+
+	<platforms>
+		<mac/>
+		<windows/>
+		<linux/>
+	</platforms>
+
+	<classes>
+		<desktop/>
+		<server/>
+	</classes>
+
+	<security>
+		<network/>
+	</security>
+
+
+	<classification>
+		<category>Networks &amp; Communication</category>
+	</classification>
+
+	<references>
+		<command tag="webDownload">webDownload Command</command>
+		<function tag="webDownloadStatus">webDownloadStatus Function</function>
+		<command tag="webDownloadCancel">webDownloadCancel Command</command>
+	</references>
+
+	<description>
+	<p>Handle the <b>webDownloadComplete</b> message to respond when an engine download job reaches a final state.</p>
+
+	<p><b>Parameters:</b></p>
+	<p><i>jobID</i> - The job ID that finished.</p>
+	<p><i>state</i> - the terminal state: <i>complete</i>, <i>cancelled</i>, <i>timeout</i> or <i>error</i>.</p>
+	<p><i>localPath</i> - the local file the job was writing to.</p>
+
+	<p><b>Comments:</b></p>
+	<p>The message is sent to the object that issued the <command tag="webDownload">webDownload</command> command. If that object no longer exists, the message is discarded.</p>
+	<p>For a folder download the parent job completes after all of its child jobs have been started; check the children with the <function tag="webDownloadChildren">webDownloadChildren</function> and <function tag="webDownloadStatus">webDownloadStatus</function> functions for per-file completion.</p>
+	</description>
+</doc>

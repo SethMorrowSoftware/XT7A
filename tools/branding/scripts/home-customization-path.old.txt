@@ -1,0 +1,31 @@
+command revInternal__SetupCustomizationPath
+  revInternal__Log "Enter", "Customization Path Setup"
+  
+  # If there is a customization path set in the preferences, and it exists, then use it, otherwise
+  # revert to old behavior.
+  local tUserCustomizationPath
+  put the cCustomizationPath of stack "revPreferences" into tUserCustomizationPath
+  if tUserCustomizationPath is not empty then
+    put tUserCustomizationPath into sCustomizationPath
+  else
+    switch revEnvironmentPlatform()
+    case "Linux"
+      local tOldFolder
+      put the folder into tOldFolder
+      set the folder to "~"
+      put the folder & slash & "my_oxtl" into sCustomizationPath
+      set the folder to tOldFolder
+      break
+    case "Windows"
+      put specialFolderPath(0x0005) & "/My OXTL" into sCustomizationPath
+      break
+    case "MacOS X"
+      put specialFolderPath("docs") & "/My OXTL" into sCustomizationPath
+      break
+    end switch
+    
+    revInternal__Log "Message", "Customization Path = " & sCustomizationPath
+  end if
+  
+  revInternal__Log "Leave", "Customization Path Setup"
+end revInternal__SetupCustomizationPath

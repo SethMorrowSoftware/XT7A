@@ -1,0 +1,151 @@
+# Builds the prebuilt OpenSSL and curl libraries for every platform from
+# their official sources (tools/build_prebuilts.py, prebuilt/versions/sources)
+# and lays them over the previous prebuilt release, keeping its ICU.
+#
+# On a pull request that changes the recipe, it only builds and uploads the
+# assets as an artifact. Run by hand with a release tag (prebuilts-N), it
+# also publishes them as that release of this repository; then put the
+# printed lines in prebuilt/versions/xt7a.
+#
+# Safe: the only right it holds beyond reading is contents: write, and only
+# the publish job (run by hand from a branch of this repository) gets it.
+# Nothing from a fork's pull request runs with it.
+name: Prebuilt libraries
+
+on:
+  pull_request:
+    paths:
+      - tools/build_prebuilts.py
+      - prebuilt/versions/sources
+      - thirdparty/libopenssl/ssl.stubs
+      - .github/workflows/prebuilts.yml
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Publish as this release (prebuilts-N); empty only builds'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prebuilts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-x86_64, os: ubuntu-24.04 }
+          - { platform: linux-arm64, os: ubuntu-24.04-arm }
+          - { platform: linux-x86, os: ubuntu-24.04, apt: gcc-multilib }
+          - { platform: linux-arm, os: ubuntu-24.04, apt: gcc-arm-linux-gnueabihf libc6-dev-armhf-cross }
+          - { platform: mac, os: macos-15 }
+          - { platform: win32-x64, os: windows-2022, msvc: x64 }
+          - { platform: win32-x86, os: windows-2022, msvc: amd64_x86 }
+          # Cross-compiled on Linux: FreeBSD with clang against a FreeBSD
+          # 14.2 sysroot, Haiku with Haiku's GCC against R1/beta5
+          - { platform: freebsd-x86_64, os: ubuntu-24.04, apt: clang-18 lld-18 llvm-18 zstd, setup: tools/freebsd_sysroot.py }
+          - { platform: haiku-x86_64, os: ubuntu-24.04, apt: zstd, setup: tools/haiku_sysroot.py }
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install the cross compiler
+        if: matrix.apt
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ${{ matrix.apt }}
+
+      - name: The sysroot to build against
+        if: matrix.setup
+        run: python3 ${{ matrix.setup }}
+
+      - name: Visual Studio developer prompt
+        if: matrix.msvc
+        # ilammy/msvc-dev-cmd v1.13.0, pinned
+        uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c
+        with:
+          arch: ${{ matrix.msvc }}
+
+      - name: NASM for OpenSSL's assembler
+        if: matrix.msvc
+        shell: pwsh
+        run: |
+          choco install nasm -y --no-progress
+          "C:\Program Files\NASM" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Build
+        if: runner.os != 'Windows'
+        run: python3 tools/build_prebuilts.py build ${{ matrix.platform }} "${{ runner.temp }}/out/${{ matrix.platform }}"
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        # pwsh, so that perl is Strawberry Perl (OpenSSL's Windows build
+        # refuses Git's MSYS perl) and nmake is the developer prompt's
+        shell: pwsh
+        run: python tools/build_prebuilts.py build ${{ matrix.platform }} "${{ runner.temp }}/out/${{ matrix.platform }}"
+
+      - name: Upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: built-${{ matrix.platform }}
+          path: ${{ runner.temp }}/out/${{ matrix.platform }}
+          if-no-files-found: error
+
+  assemble:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The previous prebuilt release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/prebuilts.py fetch $(python3 tools/prebuilts.py list)
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: built-*
+          path: ${{ runner.temp }}/built
+
+      - name: Assemble and pack
+        run: |
+          python3 tools/build_prebuilts.py assemble prebuilt "$RUNNER_TEMP/prebuilt-new" "$RUNNER_TEMP"/built/built-*
+          mkdir -p "$RUNNER_TEMP/dist"
+          python3 tools/prebuilts.py pack "$RUNNER_TEMP/prebuilt-new" "$RUNNER_TEMP/dist" | tee "$RUNNER_TEMP/dist/SHA256SUMS.txt"
+          cp prebuilt/licenses/* "$RUNNER_TEMP/dist/" 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: prebuilts
+          path: ${{ runner.temp }}/dist
+          if-no-files-found: error
+
+  publish:
+    needs: assemble
+    if: github.event_name == 'workflow_dispatch' && inputs.release != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: prebuilts
+          path: dist
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release }}
+        run: |
+          case "$TAG" in prebuilts-[0-9]*) ;; *) echo "release must be prebuilts-N"; exit 1 ;; esac
+          gh release create "$TAG" dist/*.tar.xz dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Prebuilt libraries $TAG" \
+            --notes "OpenSSL and curl built by tools/build_prebuilts.py from prebuilt/versions/sources at $GITHUB_SHA; ICU as in the previous release. SHA-256 of each asset in SHA256SUMS.txt."
+          echo "Put these lines in prebuilt/versions/xt7a, with: release $TAG"
+          cat dist/SHA256SUMS.txt

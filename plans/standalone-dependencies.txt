@@ -1,0 +1,5 @@
+32-bit dependencies for standalones:
+sudo apt install libgtk2.0-0:i386 libpango-1.0-0:i386
+
+64-bit dependencies for standalones:
+sudo apt install libgtk2.0-0 libpango-1.0-0 libcanberra-gtk-module libgnomevfs2-0 libcups2 libfreetype6 libfontconfig1 libjpeg62

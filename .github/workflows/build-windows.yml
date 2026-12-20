@@ -1,0 +1,111 @@
+# Builds the XT7-A engines and externals for Windows with tools/build-windows.ps1,
+# the script developers run, makes the portable IDE folder with
+# tools/package.py, starts that IDE (tools/ci/ide_smoke.py), and keeps both
+# as artifacts.
+#
+# Toolchain: the windows-2022 image's Visual Studio 2022 (v143 toolset),
+# Python 3 for gyp and tools/prebuilts.py, Strawberry Perl, and Git for
+# Windows' bash for the shell steps. The prebuilt OpenSSL, Curl and ICU
+# libraries come from the release named in prebuilt/versions/xt7a.
+
+name: Build (Windows)
+
+on:
+  push:
+    branches: [ main ]
+    paths-ignore: [ '*.md', 'docs/**', 'plans/**' ]
+  pull_request:
+    paths-ignore: [ '*.md', 'docs/**', 'plans/**' ]
+  workflow_dispatch:
+  # release.yml builds every platform through this workflow.
+  workflow_call:
+
+# One group for each workflow that runs this one: a release (which calls
+# it) and CI on a push to main must not cancel each other (a release made
+# from main cancelled main's CI for 7.4.3)
+concurrency:
+  group: build-windows-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Windows ${{ matrix.arch }}
+    runs-on: windows-2022
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [ x64, x86 ]
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Cache the prebuilt libraries
+        uses: actions/cache@v6
+        with:
+          path: prebuilt/downloads
+          key: prebuilts-win32-${{ matrix.arch }}-${{ hashFiles('prebuilt/versions/xt7a') }}
+
+      - name: Build
+        shell: pwsh
+        # The release that holds the prebuilt libraries is read with the
+        # workflow's own read-only token while the repository is private.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tools/build-windows.ps1 -Arch ${{ matrix.arch }}
+
+      - name: Check the build output and run the server smoke test
+        shell: pwsh
+        run: python tools/ci/check_build_output.py win-${{ matrix.arch }}-bin --server-test
+
+      - name: Make the portable IDE folder
+        shell: pwsh
+        run: python tools/package.py win-${{ matrix.arch }}-bin --out XT7-A-windows-${{ matrix.arch }}
+
+      # and again in dark mode (the runner's setting, put back after)
+      - name: Start the IDE and check its externals and toolbar
+        shell: pwsh
+        run: python tools/ci/ide_smoke.py XT7-A-windows-${{ matrix.arch }} win-${{ matrix.arch }}-bin --dark-desktop --shots screens
+
+      - name: Upload the pictures of the IDE
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screens-windows-${{ matrix.arch }}
+          path: screens
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Pack the IDE
+        shell: pwsh
+        run: Compress-Archive -Path XT7-A-windows-${{ matrix.arch }} -DestinationPath XT7-A-windows-${{ matrix.arch }}.zip
+
+      - name: Upload the IDE
+        uses: actions/upload-artifact@v7
+        with:
+          name: XT7-A-windows-${{ matrix.arch }}
+          path: XT7-A-windows-${{ matrix.arch }}.zip
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload the build log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: log-windows-${{ matrix.arch }}
+          path: _build/win-${{ matrix.arch }}/msbuild.log
+          retention-days: 14
+
+      - name: Upload the engines
+        uses: actions/upload-artifact@v7
+        with:
+          name: engines-windows-${{ matrix.arch }}
+          path: |
+            win-${{ matrix.arch }}-bin/*.exe
+            win-${{ matrix.arch }}-bin/*.dll
+          retention-days: 30

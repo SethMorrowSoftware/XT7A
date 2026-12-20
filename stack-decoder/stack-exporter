@@ -1,0 +1,465 @@
+#!/usr/bin/env python3
+"""stack-exporter — extract embedded media (images, movies, sounds) from a
+LiveCode/OpenXTalk v7000 binary stack (.livecode/.livecodestack/.oxtstack/.rev).
+
+Uses stack-decoder to convert the stack to .oxtstrings JSON, then decodes the
+media payloads:
+
+  image objects    -> PNG (LiveCode RLE bitmaps are decompressed; embedded
+                      PNG/JPEG/GIF payloads are written out as-is)
+  audioclip objects-> WAV (raw sample data is wrapped in a RIFF/WAVE header;
+                      embedded AIFF/WAV/AU payloads are written out as-is)
+  videoclip objects-> .mov (embedded QuickTime data) or .bin if unrecognized
+  player objects   -> external references only (listed in _manifest.txt)
+
+Usage:
+  stack-exporter <stack.oxtstack> [output-dir]
+
+Default output dir: ~/Desktop/<stack-name-without-extension>
+"""
+
+import base64
+import hashlib
+import json
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+import zlib
+
+# ---------------------------------------------------------------------------
+# Minimal PNG writer (RGBA, filter type 0)
+# ---------------------------------------------------------------------------
+
+def _png_chunk(tag, data):
+    c = struct.pack(">I", len(data)) + tag + data
+    return c + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+def write_png(path, width, height, rgba):
+    """rgba: bytes-like of width*height*4 RGBA pixels."""
+    sig = b"\x89PNG\r\n\x1a\n"
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    stride = width * 4
+    raw = b"".join(b"\x00" + bytes(rgba[y*stride:(y+1)*stride]) for y in range(height))
+    idat = zlib.compress(raw, 9)
+    with open(path, "wb") as f:
+        f.write(sig + _png_chunk(b"IHDR", ihdr) + _png_chunk(b"IDAT", idat)
+                + _png_chunk(b"IEND", b""))
+
+# ---------------------------------------------------------------------------
+# LiveCode RLE decompression (mirrors engine/src/irle.cpp)
+# ---------------------------------------------------------------------------
+
+def rle_run_decode(data, expected):
+    """Byte-level RLE: control byte; bit7=repeat, low7=count."""
+    out = bytearray()
+    pos = 0
+    n = len(data)
+    while pos < n and len(out) < expected:
+        b = data[pos]; pos += 1
+        count = b & 0x7F
+        if b & 0x80:
+            if pos >= n: break
+            out += data[pos:pos+1] * count
+            pos += 1
+        else:
+            out += data[pos:pos+count]
+            pos += count
+    return bytes(out)
+
+def rle_true_decode(data, npixels):
+    """Truecolor RLE: repeat -> 4 bytes (A,R,G,B) once; literal -> count px.
+    Returns RGBA bytes of npixels*4."""
+    out = bytearray()
+    pos = 0
+    n = len(data)
+    need = npixels * 4
+    while pos < n and len(out) < need:
+        b = data[pos]; pos += 1
+        count = b & 0x7F
+        if b & 0x80:
+            if pos + 4 > n: break
+            a, r, g, bl = data[pos:pos+4]
+            out += bytes((r, g, bl, a)) * count
+            pos += 4
+        else:
+            for _ in range(count):
+                if pos + 4 > n: break
+                a, r, g, bl = data[pos:pos+4]
+                pos += 4
+                out += bytes((r, g, bl, a))
+    return out
+
+def plane_stride(width):
+    """MCImagePlaneStride: mask/plane rows padded to 4-byte alignment."""
+    return (((width + 7) // 8) + 3) & ~0x3
+
+def decode_mask(mask_b64, width, height):
+    """Decode the 1-bit mask plane -> list of row bytes (unpadded logic:
+    we return a set-style accessor). bit=1 -> opaque."""
+    if not mask_b64:
+        return None
+    stride = plane_stride(width)
+    mdata = rle_run_decode(base64.b64decode(mask_b64), stride * height)
+    if len(mdata) < stride * height:
+        mdata = mdata.ljust(stride * height, b"\x00")
+    return (mdata, stride)
+
+def mask_alpha(mask_info, width, x, y):
+    data, stride = mask_info
+    byte = data[y * stride + (x >> 3)]
+    return 255 if (byte & (0x80 >> (x & 7))) else 0
+
+def decode_rle_image(obj):
+    """Decode an image object's compressed payload -> (width, height, rgba).
+    Returns None if it can't be decoded."""
+    comp = obj.get("compressed")
+    if not comp:
+        return None
+    w = comp.get("width") or obj["rect"]["width"]
+    h = comp.get("height") or obj["rect"]["height"]
+    if w <= 0 or h <= 0:
+        return None
+    ncolors = int(obj.get("ncolors", 0))
+    palette = []
+    for c in obj.get("colors", []):
+        col = c.get("color", {})
+        palette.append((col.get("red", 0) >> 8, col.get("green", 0) >> 8,
+                        col.get("blue", 0) >> 8))
+
+    rgba = bytearray(w * h * 4)
+
+    if ncolors == 0:
+        # Truecolor RLE (pixels stored A,R,G,B per pixel)
+        if "data" not in comp:
+            return None
+        decoded = rle_true_decode(base64.b64decode(comp["data"]), w * h)
+        rgba[:min(len(decoded), len(rgba))] = decoded[:len(rgba)]
+    elif ncolors <= 8 and "planes" in comp:
+        # Per-plane bitmaps: plane i marks pixels of palette color i
+        stride = plane_stride(w)
+        for i, plane_b64 in enumerate(comp["planes"]):
+            if plane_b64 is None:
+                continue
+            pdata = rle_run_decode(base64.b64decode(plane_b64), stride * h)
+            r, g, b = palette[i] if i < len(palette) else (0, 0, 0)
+            for y in range(h):
+                for x in range(w):
+                    byte = pdata[y * stride + (x >> 3)] if y * stride + (x >> 3) < len(pdata) else 0
+                    if byte & (0x80 >> (x & 7)):
+                        off = (y * w + x) * 4
+                        rgba[off:off+4] = bytes((r, g, b, 255))
+    else:
+        # Single packed indexed block
+        if "data" not in comp:
+            return None
+        if ncolors <= 16:
+            stride = (w + 1) // 2
+        else:
+            stride = w
+        indexed = rle_run_decode(base64.b64decode(comp["data"]), stride * h)
+        if len(indexed) < stride * h:
+            indexed = indexed.ljust(stride * h, b"\x00")
+        for y in range(h):
+            for x in range(w):
+                if ncolors <= 16:
+                    byte = indexed[y * stride + (x >> 1)]
+                    v = byte & 0x0F if x & 1 else (byte >> 4) & 0x0F
+                    # encoder packs first pixel in low nibble
+                    v = (byte & 0x0F) if (x & 1) == 0 else ((byte >> 4) & 0x0F)
+                else:
+                    v = indexed[y * stride + x]
+                if v < len(palette):
+                    r, g, b = palette[v]
+                else:
+                    r = g = b = 0
+                off = (y * w + x) * 4
+                rgba[off:off+4] = bytes((r, g, b, 255))
+
+    # Apply mask (bit=1 -> opaque)
+    mask = decode_mask(comp.get("mask"), w, h)
+    if mask:
+        for y in range(h):
+            for x in range(w):
+                off = (y * w + x) * 4
+                rgba[off + 3] = mask_alpha(mask, w, x, y)
+
+    return w, h, bytes(rgba)
+
+# ---------------------------------------------------------------------------
+# WAV writer
+# ---------------------------------------------------------------------------
+
+AF_SLINEAR = 0   # signed linear PCM
+AF_MULAW   = 1   # u-law
+AF_ULINEAR = 2   # unsigned linear PCM
+
+def wav_wrap(samples, fmt, nchannels, swidth, rate):
+    """Wrap raw samples in a RIFF/WAVE header.
+    swidth is bytes per sample. fmt: 0 signed, 1 u-law, 2 unsigned."""
+    rate = rate or 8000
+    nchannels = nchannels or 1
+    if fmt == AF_MULAW:
+        audio_fmt, bits, data = 7, 8, samples            # WAVE_FORMAT_MULAW
+    elif fmt == AF_SLINEAR:
+        bits = swidth * 8
+        audio_fmt = 1
+        if swidth == 1:
+            # WAV 8-bit PCM is unsigned; shift signed -> unsigned
+            data = bytes((s + 128) & 0xFF for s in samples)
+        elif swidth == 2:
+            # stored big-endian on disk? engine stores host order (LE files
+            # are saved little-endian in v7000) — assume little-endian
+            data = samples
+        else:
+            data = samples
+    else:  # AF_ULINEAR
+        bits = swidth * 8
+        audio_fmt = 1
+        if swidth == 1:
+            data = samples
+        elif swidth == 2:
+            # 16-bit unsigned -> signed
+            out = bytearray(len(samples))
+            for i in range(0, len(samples) - 1, 2):
+                v = int.from_bytes(samples[i:i+2], "little", signed=False)
+                out[i:i+2] = (v - 32768).to_bytes(2, "little", signed=True)
+            data = bytes(out)
+        else:
+            data = samples
+
+    block_align = nchannels * (bits // 8)
+    fmt_chunk = struct.pack("<HHIIHH", audio_fmt, nchannels, rate,
+                            rate * block_align, block_align, bits)
+    riff = b"WAVE" + _png_chunk__swap(b"fmt ", fmt_chunk) + _png_chunk__swap(b"data", data)
+    return b"RIFF" + struct.pack("<I", len(riff)) + riff
+
+def _png_chunk__swap(tag, data):
+    """RIFF chunk header is little-endian size."""
+    return tag + struct.pack("<I", len(data)) + data + (b"\x00" if len(data) & 1 else b"")
+
+# ---------------------------------------------------------------------------
+# Payload sniffing
+# ---------------------------------------------------------------------------
+
+def sniff_ext(data):
+    """Return a file extension if the bytes look like a known container."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n": return "png"
+    if data[:3] == b"\xff\xd8\xff": return "jpg"
+    if data[:4] == b"GIF8": return "gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WAVE": return "wav"
+    if data[:4] == b"FORM" and data[8:12] in (b"AIFF", b"AIFC"): return "aiff"
+    if data[:4] == b".snd": return "au"
+    if data[4:8] in (b"moov", b"ftyp", b"mdat", b"wide", b"pnot",
+                     b"free", b"skip", b"PICT") or data[:4] == b"moov":
+        return "mov"
+    if data[:4] == b"PICT" or data[522:526] == b"\x00\x11\x02\xff":
+        return "pict"
+    return None
+
+# ---------------------------------------------------------------------------
+# Naming helpers
+# ---------------------------------------------------------------------------
+
+def sanitize(name):
+    name = name.strip() or "unnamed"
+    return "".join(c if (c.isalnum() or c in " ._-#") else "_" for c in name)
+
+class Exporter:
+    def __init__(self, outdir):
+        self.outdir = outdir
+        self.used = {}          # final filename -> sha1 of payload
+        self.manifest = []
+
+    def unique_name(self, base):
+        """Dedupe by content hash is handled by caller; here ensure unique
+        filename by appending a counter."""
+        if base not in self.used:
+            return base
+        stem, ext = os.path.splitext(base)
+        i = 2
+        while f"{stem}-{i}{ext}" in self.used:
+            i += 1
+        return f"{stem}-{i}{ext}"
+
+    def write(self, wanted_name, payload, note="", oid=None):
+        h = hashlib.sha1(payload).hexdigest()
+        # content dedupe: same bytes -> reuse existing file name
+        for fname, (fh, src) in self.used.items():
+            if fh == h:
+                self.manifest.append((fname, note + " (identical to earlier export)", oid, len(payload)))
+                return fname
+        fname = self.unique_name(wanted_name)
+        with open(os.path.join(self.outdir, fname), "wb") as f:
+            f.write(payload)
+        self.used[fname] = (h, note)
+        self.manifest.append((fname, note, oid, len(payload)))
+        return fname
+
+# ---------------------------------------------------------------------------
+# Object walk
+# ---------------------------------------------------------------------------
+
+def iter_objects(node):
+    """Yield every object dict (has 'type' + 'id') in the decoded JSON."""
+    if isinstance(node, dict):
+        if "type" in node and isinstance(node.get("type"), str):
+            yield node
+        for v in node.values():
+            yield from iter_objects(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from iter_objects(v)
+
+def export_stack(json_path, stack_path, outdir):
+    data = json.load(open(json_path))
+    os.makedirs(outdir, exist_ok=True)
+    xp = Exporter(outdir)
+    counts = {"image": 0, "audioclip": 0, "videoclip": 0}
+    external_refs = []
+
+    for obj in iter_objects(data):
+        t = obj.get("type")
+        oid = obj.get("id")
+        name = sanitize(obj.get("name", ""))
+        base = f"{oid}-{name}" if oid else name
+
+        if t == "image":
+            if "filename" in obj:  # referenced, not embedded
+                external_refs.append(("image", obj["filename"], oid, name))
+                continue
+            comp = obj.get("compressed")
+            if not comp:
+                continue
+            if "data" in comp:
+                raw = base64.b64decode(comp["data"])
+                ext = sniff_ext(raw)
+                if ext:
+                    # embedded file-format data stored verbatim
+                    xp.write(f"{base}.{ext}", raw,
+                             f"image (embedded {ext})", oid)
+                else:
+                    res = decode_rle_image(obj)
+                    if res:
+                        w, h, rgba = res
+                        tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".png")
+                        tmp.close()
+                        write_png(tmp.name, w, h, rgba)
+                        with open(tmp.name, "rb") as f:
+                            png = f.read()
+                        os.unlink(tmp.name)
+                        xp.write(f"{base}.png", png,
+                                 f"image {w}x{h} (decoded from LiveCode RLE)", oid)
+                    else:
+                        xp.write(f"{base}.rle.bin", raw,
+                                 "image (RLE, could not decode)", oid)
+                counts["image"] += 1
+            elif "planes" in comp:
+                res = decode_rle_image(obj)
+                if res:
+                    w, h, rgba = res
+                    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".png")
+                    tmp.close()
+                    write_png(tmp.name, w, h, rgba)
+                    with open(tmp.name, "rb") as f:
+                        png = f.read()
+                    os.unlink(tmp.name)
+                    xp.write(f"{base}.png", png,
+                             f"image {w}x{h} (decoded from LiveCode RLE planes)", oid)
+                    counts["image"] += 1
+
+        elif t == "audioclip":
+            if "samples" not in obj:
+                continue
+            raw = base64.b64decode(obj["samples"])
+            ext = sniff_ext(raw)
+            if ext in ("wav", "aiff", "au"):
+                xp.write(f"{base}.{ext}", raw, f"audioclip (embedded {ext})", oid)
+            else:
+                wav = wav_wrap(raw, obj.get("sampleFormat", 0),
+                               obj.get("nchannels", 1), obj.get("swidth", 1),
+                               obj.get("rate", 8000))
+                fmt_names = {0: "slinear PCM", 1: "u-law", 2: "ulinear PCM"}
+                xp.write(f"{base}.wav", wav,
+                         "audioclip %s %dch %dBps %dHz" % (
+                             fmt_names.get(obj.get("sampleFormat", 0), "?"),
+                             obj.get("nchannels", 1), obj.get("swidth", 1),
+                             obj.get("rate", 8000)), oid)
+            counts["audioclip"] += 1
+
+        elif t == "videoclip":
+            if "frames" not in obj:
+                continue
+            raw = base64.b64decode(obj["frames"])
+            ext = sniff_ext(raw) or "bin"
+            xp.write(f"{base}.{ext}", raw,
+                     "videoclip (embedded %s)" % ext, oid)
+            counts["videoclip"] += 1
+
+        elif t == "player":
+            fn = obj.get("filename")
+            if fn:
+                external_refs.append(("player", fn, oid, name))
+
+    # Manifest
+    man = os.path.join(outdir, "_manifest.txt")
+    with open(man, "w") as f:
+        f.write("Media exported from: %s\n\n" % stack_path)
+        f.write("=== Embedded media ===\n")
+        for fname, note, oid, size in xp.manifest:
+            f.write("%-40s  id=%-6s  %8d bytes  %s\n" % (fname, oid, size, note))
+        if external_refs:
+            f.write("\n=== External media references (not embedded) ===\n")
+            for kind, path, oid, name in external_refs:
+                f.write("%-8s id=%-6s %-20s -> %s\n" % (kind, oid, name, path))
+        if not xp.manifest and not external_refs:
+            f.write("(no media found)\n")
+
+    return counts, len(external_refs)
+
+# ---------------------------------------------------------------------------
+# main
+# ---------------------------------------------------------------------------
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+        print(__doc__)
+        sys.exit(0 if len(sys.argv) >= 2 else 1)
+
+    stack_path = os.path.abspath(sys.argv[1])
+    if not os.path.isfile(stack_path):
+        sys.exit("error: no such stack: " + stack_path)
+
+    here = os.path.dirname(os.path.abspath(__file__))
+    decoder = os.environ.get("STACK_DECODER",
+                             os.path.join(here, "bin", "stack-decoder"))
+    if not os.path.isfile(decoder):
+        sys.exit("error: stack-decoder binary not found at %s "
+                 "(run 'make' in %s, or set STACK_DECODER)" % (decoder, here))
+
+    stem = os.path.splitext(os.path.basename(stack_path))[0]
+    outdir = sys.argv[2] if len(sys.argv) > 2 else \
+        os.path.join(os.path.expanduser("~/Desktop"), stem)
+
+    with tempfile.NamedTemporaryFile(suffix=".oxtstrings", delete=False) as tf:
+        tmp_json = tf.name
+    try:
+        r = subprocess.run([decoder, "decode", stack_path, tmp_json],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            sys.exit("stack-decoder failed:\n" + r.stderr + r.stdout)
+        counts, nrefs = export_stack(tmp_json, stack_path, outdir)
+    finally:
+        os.unlink(tmp_json)
+
+    total = sum(counts.values())
+    print("Exported %d media item(s) -> %s" % (total, outdir))
+    for k, v in counts.items():
+        if v:
+            print("  %d %s(s)" % (v, k))
+    if nrefs:
+        print("  %d external media reference(s) listed in _manifest.txt" % nrefs)
+
+if __name__ == "__main__":
+    main()

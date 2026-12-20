@@ -1,0 +1,5 @@
+Notes
+Windows/macOS: sources are written but untested. Windows needs -I libcore/include for atlsubset.h + -lole32 -ladvapi32; macOS needs AppKit.framework. The gyp file wires all three.
+First-run caveat: model load is ~0.4 s, then synthesis runs ~7× faster than real-time — audio starts within ~1 s of the call.
+Add voices anytime by dropping .onnx + .onnx.json pairs into oxtspeak/voices/ — they appear in oxtSpeechVoices() automatically.
+Headless caveat: I tested with my own dlopen harness, not inside the IDE — worth a quick oxtSpeak "hello" in the message box to confirm.

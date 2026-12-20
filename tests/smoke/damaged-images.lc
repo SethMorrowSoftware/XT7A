@@ -1,0 +1,48 @@
+<?lc
+-- Damaged pictures, run by tools/ci/check_build_output.py --server-test.
+-- damaged-images/README.md says what each one is and what OXT Lite 7 did
+-- with it (crashed, hung or read stray memory); damaged-images.expected
+-- is what the engine must do now. The whole pictures load as before.
+local sFolder
+put $XT7A_SMOKE_DIR & "/damaged-images/" into sFolder
+create stack "damaged"
+set the defaultStack to "damaged"
+set the paintCompression to "rle"
+repeat for each item tFile in "whole.png,whole.jpg,whole.gif,whole.bmp," & \
+      "ends-in-a-table.jpg,ends-in-its-profile.jpg,ends-in-its-pixels.jpg,long-ends-in-its-pixels.jpg," & \
+      "too-many-colours.bmp,300-colours.bmp,pixels-past-its-colours.bmp,rle-without-colours.bmp," & \
+      "very-wide.bmp,very-tall.bmp,last-block-too-long.gif,ends-in-an-extension.gif," & \
+      "ends-after-its-pixels.gif,ends-early.xbm,ends-early.xpm"
+   put tFile & ": " & outcome(tFile) & cr
+end repeat
+
+function outcome pFile
+   local tPath, tData, tOut, tPixels
+   put sFolder & pFile into tPath
+   open file tPath for binary read
+   read from file tPath until EOF
+   put it into tData
+   close file tPath
+   create image "i"
+   set the text of image "i" to tData
+   if the text of image "i" is empty then
+      delete image "i"
+      return "not taken"
+   end if
+   put the width of image "i" & "x" & the height of image "i" into tOut
+   try
+      put the imageData of image "i" into tPixels
+   catch tError
+      -- Not the size: where the header could not be read, it is whatever
+      -- the decoder had, which differs between platforms
+      delete image "i"
+      return "refused"
+   end try
+   delete image "i"
+   repeat with tPixel = 0 to min(3, (the number of bytes of tPixels div 4) - 1)
+      put space & byteToNum(byte (tPixel * 4 + 2) of tPixels) & "," & byteToNum(byte (tPixel * 4 + 3) of tPixels) \
+            & "," & byteToNum(byte (tPixel * 4 + 4) of tPixels) after tOut
+   end repeat
+   return tOut
+end outcome
+?>

@@ -1,0 +1,68 @@
+<doc>
+	<legacy_id>9004</legacy_id>
+	<name>webDownloadResume</name>
+	<type>command</type>
+
+	<syntax>
+		<example>webDownloadResume jobID</example>
+	</syntax>
+
+	<synonyms>
+	</synonyms>
+
+	<summary>Continues a paused engine download job.</summary>
+
+	<examples>
+<example>webDownloadResume tJobID</example>
+<example><p>on mouseUp</p><p>  webDownloadResume sCurrentDownload</p><p>end mouseUp</p></example>
+	</examples>
+
+	<history>
+		<introduced version="7.4.1">Added.</introduced>
+		<deprecated version=""></deprecated>
+		<removed version=""></removed>
+		
+		<experimental version=""></experimental>
+		<nonexperimental version=""></nonexperimental>
+	</history>
+
+	<objects>
+	</objects>
+
+	<platforms>
+		<mac/>
+		<windows/>
+		<linux/>
+	</platforms>
+
+	<classes>
+		<desktop/>
+		<server/>
+	</classes>
+
+	<security>
+		<network/>
+	</security>
+
+
+	<classification>
+		<category>Networks &amp; Communication</category>
+	</classification>
+
+	<references>
+		<command tag="webDownload">webDownload Command</command>
+		<command tag="webDownloadPause">webDownloadPause Command</command>
+		<command tag="webDownloadCancel">webDownloadCancel Command</command>
+		<function tag="webDownloadStatus">webDownloadStatus Function</function>
+	</references>
+
+	<description>
+	<p>Use the <b>webDownloadResume</b> command to continue a download that was suspended with <command tag="webDownloadPause">webDownloadPause</command>.</p>
+
+	<p><b>Parameters:</b></p>
+	<p><i>jobID</i> - The job ID returned in <b>it</b> by the <command tag="webDownload">webDownload</command> command.</p>
+
+	<p><b>Comments:</b></p>
+	<p>The job's state returns to <i>downloading</i> and the transfer continues from the data already received. Resuming a job that is not paused has no effect.</p>
+	</description>
+</doc>

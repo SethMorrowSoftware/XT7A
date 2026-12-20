@@ -1,0 +1,13 @@
+# Compile errors the IDE's scripts are allowed: tools/ci/ide_checks.py
+# fails on any other, and says so when one of these is gone (then take it
+# out here). One record per line, as tools/ci/ide-compile-check.livecodescript
+# writes them; lines starting with "#" are comments.
+#
+# All four are LiveCode Community 7.1.4's own, unchanged since its import
+# (172b1e7): two password-protected stacks the check cannot read, a
+# Resource Center example whose handler is named "ceiling", and a Start
+# Center group whose script has an unclosed literal.
+Toolset/palettes/revlauncher.rev | (file) | line 0 | not loaded as a stack: Chunk: can't find stack
+Toolset/palettes/revresourcecenter.rev | stack "revResourceCenter" > card "RoundingANumberUpToACeiling" (id 113757) > group "mainContent" (id 113770) > group (id 584250) > group "Example" (id 577019) > button "Ceiling" (id 579752) | line 5 | Handler: bad handler name (may be reserved word) (near "ceiling")
+Toolset/palettes/revstartcenter.livecode | stack "revStartCenter" > card "createitNoQt" (id 6384) > group "modeGroup" (id 8082) | line 7 | Script: missing '"' after literal
+Toolset/palettes/revupdatechecker.rev | (file) | line 0 | not loaded as a stack: Chunk: can't find stack

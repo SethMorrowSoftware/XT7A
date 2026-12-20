@@ -1,0 +1,132 @@
+# Specific files #
+##################
+engine/private/
+engine/src/hashedstrings.cpp
+engine/src/encodederrors.cpp
+engine/src/startupstack.cpp
+engine/src/linuxstubs.cpp
+engine/src/quicktimestubs.mac.cpp
+engine/include/revbuild.h
+lcidlc/src/EncodedSupport.c
+lcidlc/src/EncodedJavaSupport.c
+*/derived_src/*
+IMarketBillingService.java
+crypt.cpp
+crypt.h
+deploysecurity_encrypted.cpp
+encryptedobjectstream.cpp
+encryptedobjectstream.h
+encryptedstack.cpp
+encryptedstack.h
+stacksecurity_encrypted.cpp
+util/perfect/perfect.linux-*
+
+# Compiled source and intermediates #
+###################
+*.i
+*.ii
+*.com
+*.class
+*.dll
+*.exe
+*.o
+*.so
+*.a
+*.pyc
+*.d
+*.stamp
+
+# Packages #
+############
+# it's better to unpack these files and commit the raw source
+# git has its own built in compression methods
+*.7z
+*.dmg
+*.gz
+*.iso
+*.jar
+*.rar
+*.tar
+*.zip
+
+# Logs and databases #
+######################
+*.log
+*.sql
+*.sqlite
+
+# OS generated files #
+######################
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+# macOS folder icon files are named "Icon"; "Icon?" also hid every
+# "icons" folder on case-insensitive file systems.
+Icon
+ehthumbs.db
+Thumbs.db
+
+# Versioning files #
+####################
+.svn/
+
+# Projects and project setting files #
+#########################
+*.pbxuser
+*.perspectivev3
+*.xcworkspace
+*.xcworkspacedata
+xcuserdata/
+*.vcproj.*.user
+*.ncb
+*.suo
+*.mode1v3
+*.xcworkspacedata
+*.creator.user
+*.Makefile
+*.mk
+*.xcodeproj/*
+*.pbxproj
+*.vcproject
+*.vcxproject
+make-*_*/
+vsprojects/
+xcprojects/
+
+# Build folders #
+#################
+_build/
+_cache/
+build/
+*-bin/
+build-*/
+
+# SDKs          #
+#################
+sdks/
+
+# Ignore prebuilts #
+###################
+prebuilt/include
+prebuilt/lib
+prebuilt/build
+prebuilt/packaged
+prebuilt/fetched
+
+# XT7-A build outputs and fetched prebuilts
+/win-*-bin/
+/linux-*-bin/
+/mac-bin/
+/haiku-*-bin/
+/freebsd-*-bin/
+/android-*-bin/
+/ios-bin/
+/XT7-A-*/
+prebuilt/downloads/
+# made by tools/freebsd_sysroot.py and tools/haiku_sysroot.py
+thirdparty/BSD/freebsd-sysroot/
+prebuilt/haiku-additional-support/haiku-cross/
+# 395MB - exceeds GitHub's 100MB file limit; upload as a release asset instead
+prebuilt/haiku-additional-support.tar.gz

@@ -1,0 +1,5 @@
+#!/home/user/CascadeProjects/livecode/thirdparty/python2/install/bin/python2.7
+
+import pydoc
+if __name__ == '__main__':
+    pydoc.cli()

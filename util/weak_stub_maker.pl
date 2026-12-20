@@ -1,0 +1,588 @@
+#!/usr/bin/env perl
+
+use warnings;
+use Text::ParseWords;
+
+my $inputFile = $ARGV[0];
+my $outputFile = $ARGV[1];
+
+# Read all of the input data
+open INPUT, "<$inputFile"
+	or die "Could not open input file \"$inputFile\": $!";
+my @spec = <INPUT>;
+close INPUT;
+
+# Open the output file
+open OUTPUT, ">$outputFile"
+	or die "Could not open output file \"$outputFile\": $!";
+
+# Modules
+my %moduleSymbols = ();
+my %moduleDetails = ();
+my $currentModule = undef;
+
+# Predeclarations
+sub output;
+sub generateModule;
+sub symbolIsReference;
+sub typeListToProto;
+sub symbolName;
+sub symbolInputs;
+sub symbolOutputs;
+sub symbolIsOptional;
+
+sub trim
+{
+	my $trim = $_[0];
+	$trim =~ s/^\s+|\s+$//g ;
+	return $trim;
+}
+
+# Repeat for each line in the input
+foreach my $line (@spec)
+{
+	# Ignore empty lines
+	if ($line =~ /^\s*$/)
+	{
+		next;
+	}
+	
+	# Ignore comment lines
+	if ($line =~ /^\s*#/)
+	{
+		next;
+	}
+	
+	# Lines not beginning with tabs define modules
+	if (substr($line, 0, 1) ne "\t")
+	{
+		# Divide the string into the first word and the rest
+		$line =~ /^([^\s]*)(.*$)/ ;
+		my $module = trim($1);
+		my $details = trim($2);
+		$currentModule = $module;
+		$moduleDetails{$module} = $details;
+		#print STDOUT "Module: $module ($details)\n";
+	}
+	else
+	{
+		# Line defines a symbol for the current module
+		$line =~ s/^\s+|\s+$// ;
+		$moduleSymbols{$currentModule} .= $line;
+		#print STDOUT "\tSymbol: $line";
+	}
+}
+
+output "#include <stdlib.h>";
+output "#include <stdio.h>";
+output "#include <cstring>";
+output ;
+output "#if defined(_MACOSX) || defined(_MAC_SERVER)";
+output "#include <mach-o/dyld.h>";
+output "#define SYMBOL_PREFIX \"_\"";
+output "#else";
+output "#define SYMBOL_PREFIX";
+output "#endif";
+output ;
+output "#if defined(_WINDOWS)";
+output "#define STUB_VISIBILITY";
+output "#else";
+output "#define STUB_VISIBILITY __attribute__((visibility(\"hidden\")))";
+output "#endif";
+
+output ;
+output "typedef void *module_t;";
+output "typedef void *handler_t;";
+output ;
+output "extern \"C\" void *MCU_loadmodule(const char *);";
+output "extern \"C\" void MCU_unloadmodule(void *);";
+output "extern \"C\" void *MCU_resolvemodulesymbol(void *, const char *);";
+output ;
+
+output "extern \"C\"";
+output "{";
+output ;
+output "static int module_load(const char *p_source, module_t *r_module)";
+output "{";
+output "  module_t t_module;";
+output " 	t_module = (module_t)MCU_loadmodule(p_source);";
+output "  if (t_module == NULL)";
+output "    return 0;";
+output "  *r_module = t_module;";
+output "  return 1;";
+output "}";
+output ;
+
+# MM-2014-02-14: [[ LibOpenSSL 1.0.1e ]] Implemented module_unload for Android.
+output "static int module_unload(module_t p_module)";
+output "{";
+output "  MCU_unloadmodule(p_module);";
+output "  return 1;";
+output "}";
+output ;
+output "static int module_resolve(module_t p_module, const char *p_name, handler_t *r_handler)";
+output "{";
+output "  handler_t t_handler;";
+output "    t_handler = MCU_resolvemodulesymbol(p_module, p_name);";
+output "  if (t_handler == NULL)";
+output "    return 0;";
+output "  *r_handler = t_handler;";
+output "  return 1;";
+output "}";
+output ;
+
+# SteamOS: try loading from lib/ directory next to the executable first
+output "#if defined(_LINUX) || defined(__FreeBSD__)";
+output "#include <unistd.h>";
+output "#include <string.h>";
+output "#include <limits.h>";
+output "#if defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__)";
+output "#include <sys/types.h>";
+output "#include <sys/sysctl.h>";
+output "#endif";
+output "#if defined(__HAIKU__)";
+output "#include <kernel/image.h>";
+output "#include <kernel/OS.h>";
+output "#include <dlfcn.h>";
+output "#include <stdlib.h>";
+output "#include <stdio.h>";
+output "// Haiku: Set ADD_LIBRARY_PATH to the lib/ directory next to the executable";
+output "// so the runtime loader can find bundled dependencies (libXrender.so, etc.)";
+output "// ADD_LIBRARY_PATH adds to the search path without replacing system paths";
+output "__attribute__((constructor))";
+output "static void haiku_set_library_path(void)";
+output "{";
+output "  char t_exe[PATH_MAX];";
+output "  image_info t_info; int32 t_cookie = 0;";
+output "  while (get_next_image_info(B_CURRENT_TEAM, &t_cookie, &t_info) == B_OK)";
+output "  {";
+output "    if (t_info.type == B_APP_IMAGE)";
+output "    {";
+output "      strncpy(t_exe, t_info.name, sizeof(t_exe) - 1);";
+output "      t_exe[sizeof(t_exe) - 1] = 0;";
+output "      char *t_slash = strrchr(t_exe, '/');";
+output "      if (t_slash != NULL)";
+output "      {";
+output "        *t_slash = 0;";
+output "        char t_libpath[PATH_MAX];";
+output "        snprintf(t_libpath, sizeof(t_libpath), \"%s/lib\", t_exe);";
+output "        setenv(\"ADD_LIBRARY_PATH\", t_libpath, 1);";
+output "        fprintf(stderr, \"[haiku] ADD_LIBRARY_PATH=%s\\n\", t_libpath);";
+output "        // Pre-load libraries that have no SONAME or are missing symbols";
+output "        // so the runtime loader can resolve them as dependencies of other bundled libraries";
+output "        const char *t_preload[] = {";
+output "          \"libX11_supplement.so\",   // XShape, XSync, internal X11 stubs (load FIRST so Xkb* stubs take priority over libX11.so.6)";
+output "          \"libX11.so.6\",             // X11 (needed by GDK before stub loader)";
+output "          \"libXrender.so\",          // XRender stub (no SONAME)";
+output "          \"libXrender_supplement.so\", // Missing XRender functions";
+output "          \"libcairo_xlib_stubs.so\", // cairo_xlib_surface_* stubs";
+output "          \"libXft.so\",              // Xft stub (no SONAME)";
+output "          \"libXinerama.so\",          // Xinerama stub (no SONAME)";
+output "          \"libgdk-x11-2.0.so.0\",    // GDK (needed by GTK, load GLOBAL)";
+output "          \"libatk-1.0.so.0\",       // ATK (needed by GTK, load GLOBAL)";
+output "          \"libgtk-x11-2.0.so.0\",    // GTK (needs GDK/ATK symbols)";
+output "          NULL";
+output "        };";
+output "        for (int i = 0; t_preload[i] != NULL; i++)";
+output "        {";
+output "          char t_fullpath[PATH_MAX];";
+output "          snprintf(t_fullpath, sizeof(t_fullpath), \"%s/%s\", t_libpath, t_preload[i]);";
+output "          void *t_handle = dlopen(t_fullpath, RTLD_NOW | RTLD_GLOBAL);";
+output "          if (t_handle != NULL)";
+output "            fprintf(stderr, \"[haiku] Pre-loaded %s\\n\", t_fullpath);";
+output "          else";
+output "            fprintf(stderr, \"[haiku] FAILED to pre-load %s: %s\\n\", t_fullpath, dlerror());";
+output "        }";
+output "      }";
+output "      break;";
+output "    }";
+output "  }";
+output "}";
+output "#endif";
+output "static const char *get_relative_lib_path(const char *p_libname, char *r_buffer, size_t p_buflen)";
+output "{";
+output "  char t_exe[PATH_MAX];";
+output "  const char *t_exe_ptr = NULL;";
+output "#if defined(__HAIKU__)";
+output "  image_info t_info; int32 t_cookie = 0;";
+output "  while (get_next_image_info(B_CURRENT_TEAM, &t_cookie, &t_info) == B_OK)";
+output "  {";
+output "    if (t_info.type == B_APP_IMAGE)";
+output "    {";
+output "      strncpy(t_exe, t_info.name, sizeof(t_exe) - 1);";
+output "      t_exe[sizeof(t_exe) - 1] = 0;";
+output "      t_exe_ptr = t_exe;";
+output "      break;";
+output "    }";
+output "  }";
+output "#elif defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__)";
+output "  int t_mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PATHNAME, -1};";
+output "  size_t t_len = sizeof(t_exe);";
+output "  if (sysctl(t_mib, 4, t_exe, &t_len, NULL, 0) == 0)";
+output "    t_exe_ptr = t_exe;";
+output "#else";
+output "  ssize_t t_size = readlink(\"/proc/self/exe\", t_exe, sizeof(t_exe) - 1);";
+output "  if (t_size > 0)";
+output "  {";
+output "    t_exe[t_size] = 0;";
+output "    t_exe_ptr = t_exe;";
+output "  }";
+output "#endif";
+output "  if (t_exe_ptr == NULL)";
+output "    return NULL;";
+output "  const char *t_slash = strrchr(t_exe_ptr, '/');";
+output "  if (t_slash == NULL)";
+output "    return NULL;";
+output "  size_t t_dir_len = t_slash - t_exe_ptr;";
+output "  snprintf(r_buffer, p_buflen, \"%.*s/lib/%s\", (int)t_dir_len, t_exe_ptr, p_libname);";
+output "  return r_buffer;";
+output "}";
+output "#else";
+output "static const char *get_relative_lib_path(const char *p_libname, char *r_buffer, size_t p_buflen) { return NULL; }";
+output "#endif";
+output ;
+
+# Process each module
+foreach my $module (keys %moduleDetails)
+{
+	#print STDOUT "generateModule $module\n";
+	generateModule $module;
+}
+
+output "}";
+
+close OUTPUT;
+
+sub generateModule
+{
+	my $module = $_[0];
+	
+	my @libraries = shellwords($moduleDetails{$module});
+	my $unixLibrary = $libraries[0];
+	my $darwinLibrary = $libraries[1];
+	my $windowsLibrary = $libraries[2];
+	
+	if (@libraries < 2)
+	{
+		$darwinLibrary = "";
+	}
+	if (@libraries < 3)
+	{
+		$windowsLibrary = "";
+	}
+	
+	my @symbols = split("\n", $moduleSymbols{$module});
+	
+	foreach my $symbol (@symbols)
+	{
+		if (!symbolIsReference($symbol))
+		{
+			output "typedef " . typeListToProto(symbolOutputs($symbol), 0) . "(*" . symbolName($symbol) . "_t)(" . typeListToProto(symbolInputs($symbol), 1) . ");";
+			output symbolName($symbol) . "_t " . symbolName($symbol) . "_ptr = NULL;";
+		}
+		else
+		{
+			output "void *" . symbolName($symbol) . "_ptr = NULL;"
+		}
+	}
+	
+	my $moduleUpper = uc $module;
+	output ;
+    output "#if defined(_MACOSX) || defined(TARGET_SUBPLATFORM_IPHONE)";
+    output "#define MODULE_${moduleUpper}_NAME \"$darwinLibrary\"";
+    output "#elif defined(_LINUX)";
+    output "#define MODULE_${moduleUpper}_NAME \"$unixLibrary\"";
+    # MM-2014-02-10: [[ LibOpenSSL 1.0.1e ]] Prefix android modules with lib.
+    output "#elif defined(TARGET_SUBPLATFORM_ANDROID)";
+    output "#define MODULE_${moduleUpper}_NAME \"lib$unixLibrary\"";
+    output "#elif defined(_WINDOWS)";
+    output "#define MODULE_${moduleUpper}_NAME \"$windowsLibrary\"";
+    output "#endif";
+    output ;
+    output "static module_t module_$module = NULL;";
+    output ;
+
+    # MM-2014-02-14: [[ LibOpenSSL 1.0.1e ]] Added finalise function and made sure staid variables are initialised to NULL.
+    output "void finalise_weak_link_$module(void)";
+    output "{";
+    output "  module_unload(module_$module);";
+    output "  module_$module = NULL;";
+    output "}";
+    output ;
+    output "int initialise_weak_link_${module}_with_path(const char *p_path)";
+    output "{";
+    output "  module_$module = NULL;";
+	
+    # was OXTB7, now XT7-A: the lines saying which library loaded from where are printed
+    # only when XT7A_STUB_LOG is set, as LiveCode 7.1.4 printed none. OXT
+    # Lite 7 printed one or two for every library, on every start, among
+    # them a failure for each library the package does not carry in lib/
+    # and for liblcms.so.1, which few systems still have and which only
+    # adds colour profiles to pictures.
+    output "  if (!module_load(p_path, &module_$module))";
+    output "  {";
+    output "    if (getenv(\"XT7A_STUB_LOG\") != NULL)";
+    output "      fprintf(stderr, \"[stub] Unable to load library: %s\\n\", p_path);";
+    output "  #ifdef _DEBUG";
+    output "    fprintf(stderr, \"Unable to load library: $unixLibrary\\n\");";
+    output "  #endif";
+    output "    goto err;";
+    output "  }";
+    output "  if (getenv(\"XT7A_STUB_LOG\") != NULL)";
+    output "    fprintf(stderr, \"[stub] Loaded library: %s\\n\", p_path);";
+	
+	foreach my $symbol (@symbols)
+	{
+		if (symbolIsOptional($symbol))
+		{
+			output "module_resolve(module_$module, SYMBOL_PREFIX \"" . symbolName($symbol) . "\", (handler_t *)&" . symbolName($symbol) . "_ptr);";
+		}
+		else
+		{
+	       	output "  if (!module_resolve(module_$module, SYMBOL_PREFIX \"" . symbolName($symbol) . "\", (handler_t *)&" . symbolName($symbol) . "_ptr))";
+		   	output "{";
+	        output "#ifdef _DEBUG";
+	        output "fprintf(stderr, \"Unable to load: " . symbolName($symbol) . "\\n\");";
+	        output "#endif";
+	        output "goto err; ";
+	        output "}";
+		}
+	}
+	
+    output ;
+    output "  return 1;";
+    output ;
+    output "err:";
+    output "  if (module_$module != NULL)";
+    output "    module_unload(module_$module);";
+    output ;
+    output "  return 0;";
+    output "}";
+    output ;
+
+    output "int initialise_weak_link_${module}(void)";
+    output "{";
+
+	# The list of libraries for Linux may be comma-separated
+	output "#if defined(_LINUX)";
+	# SteamOS: try lib/ directory next to executable first, then fall back to bare name
+	output "  {";
+	output "    char t_relpath[PATH_MAX];";
+	foreach my $item (split(',', $unixLibrary))
+	{
+		output "    if (get_relative_lib_path(\"$item\", t_relpath, sizeof(t_relpath)) != NULL && initialise_weak_link_${module}_with_path(t_relpath))";
+		output "      return -1;";
+	}
+	output "  }";
+	foreach my $item (split(',', $unixLibrary))
+	{
+		output "  if(!initialise_weak_link_${module}_with_path(\"$item\"))";
+	}
+	
+	output "#else";
+        output "  if (!initialise_weak_link_${module}_with_path(MODULE_${moduleUpper}_NAME))";
+	output "#endif";
+	
+    output "{";
+    output "#ifdef _DEBUG";
+    output "    fprintf(stderr, \"Unable to load library: $unixLibrary\\n\");";
+    output "#endif";
+    output "return 0;";
+    output "}";
+    output "return -1;";
+    output "}";
+	
+	foreach my $symbol (@symbols)
+	{
+		if (symbolIsReference($symbol))
+		{
+			next;
+		}
+		
+		my $outputs = typeListToProto(symbolOutputs($symbol), 0);
+		my $inputs = typeListToProto(symbolInputs($symbol), 1);
+		my $args = "";
+		
+		if ($inputs ne "void")
+		{
+			my @inputList = split(',', $inputs);
+			for (my $index = 0; $index < scalar @inputList; $index++)
+			{
+				$args .= "pArg${index}, ";
+			}
+			substr($args, -2) = "";
+		}
+		
+		output "STUB_VISIBILITY $outputs" . symbolName($symbol) . "($inputs)";
+		output "{";
+		if (symbolName($symbol) =~ /gdk_(?!pixbuf)/)
+		{
+			#output "  fprintf(stderr, \"" . symbolName($symbol) . "\\n\");";
+		}
+		if ($outputs ne "void ")
+		{
+			output "  return " . symbolName($symbol) . "_ptr($args);";
+		}
+		else
+		{
+			output "  " . symbolName($symbol) . "_ptr($args);";
+		}
+		output "}";
+		output ;
+	}
+}
+
+sub symbolName
+{
+	my $symbol = $_[0];
+	
+	my @items = split(':', $symbol);
+	my @words = split('\s+', $items[0]);
+	
+	if ($words[0] eq '?' or $words[0] eq '@')
+	{
+		return $words[1];
+	}
+	
+	return $items[0];
+}
+
+sub symbolIsOptional
+{
+	my $symbol = $_[0];
+	
+	return substr($symbol, 0, 1) eq '?';
+}
+
+sub symbolIsReference
+{
+	my $symbol = $_[0];
+	
+	return substr($symbol, 0, 1) eq '@';
+}
+
+sub symbolInputs
+{
+	my $symbol = $_[0];
+	
+	my @items = split(':', $symbol);
+	my $spec = $items[1];
+	
+	if (scalar @items < 2)
+	{
+		$spec = "() -> ()";
+	}
+	
+	my $inputs = substr($spec, 0, index($spec, "->"));
+	
+	# Remove leading/trailing whitespace and parentheses
+	$inputs = trim($inputs);
+	$inputs = substr($inputs, 1, -1);
+	
+	@items = split(',', $inputs);
+	my $result = "";
+	foreach my $item (@items)
+	{
+		$result .= trim($item) . "\n";
+	}
+	
+	return $result;
+}
+
+sub symbolOutputs
+{
+	my $symbol = $_[0];
+	
+	my @items = split(':', $symbol);
+	my $spec = $items[1];
+	
+	if (@items < 2)
+	{
+		$spec = "() -> ()";
+	}
+	
+	my $outputs = substr($spec, index($spec, "->") + 3);
+	
+	# Remove leading/trailing whitespace and parentheses
+	$outputs = trim($outputs);
+	$outputs = substr($outputs, 1, -1);
+	
+	@items = split(',', $outputs);
+	my $result = "";
+	foreach my $item (@items)
+	{
+		$result .= trim($item) . "\n";
+	}
+	
+	return $result;
+}
+
+sub typeListToProto
+{
+	my $list = $_[0];
+	my $withArgs = $_[1];
+	
+	my $proto = "";
+	my $index = 0;
+	
+	my @lines = split("\n", $list);
+	foreach my $line (@lines)
+	{
+		if ($line eq "pointer")
+		{
+			$proto .= "void *";
+		}
+		elsif ($line eq "integer")
+		{
+			$proto .= "int ";
+		}
+		elsif ($line eq "double")
+		{
+			$proto .= "double ";
+		}
+		elsif ($line eq "float")
+		{
+			$proto .= "float ";
+		}
+		elsif ($line eq "integer64")
+		{
+			$proto .= "long long int ";
+		}
+		else
+		{
+			die "Unknown type specified: $line";
+		}
+		
+		if ($withArgs)
+		{
+			$proto .= "pArg$index";
+		}
+		
+		$proto .= ", ";
+		$index++;
+	}
+	
+	substr($proto, -2) = "";
+	
+	if ($proto eq "")
+	{
+		$proto = "void";
+		if (!$withArgs)
+		{
+			$proto .= " ";
+		}
+	}
+	
+	return $proto;
+}
+
+sub output
+{
+	my $line = $_[0];
+	if (@_ != 1)
+	{
+		$line = "";
+	}
+	
+	print OUTPUT "$line\n";
+}

@@ -1,0 +1,132 @@
+# Makes an XT7-A release: builds and tests every platform with the same
+# workflows CI runs (each starts its packaged IDE before it is kept), then
+# makes a DRAFT GitHub release with the IDE for each platform attached, and
+# XT7-A-runtimes.zip, every platform's standalone engines (tools/runtimes.py).
+# A person reads the draft and publishes it; nothing here publishes.
+#
+# Start it by pushing a tag (git tag v7.4.2 && git push origin v7.4.2) or
+# from the Actions tab with the tag to use. Publishing a draft that a run
+# from the Actions tab made creates its tag, and that push starts this
+# workflow again: the first job sees the tag's release is already there and
+# the run builds nothing (7.4.3's publishing rebuilt every platform for no
+# use, and would have drafted a second v7.4.3).
+
+name: Release
+
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to release (made at the chosen commit if it does not exist)'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Whether to make a release: always from the Actions tab; for a pushed
+  # tag, only when no release has it yet
+  check:
+    name: Is there a release to make
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      make: ${{ steps.look.outputs.make }}
+    steps:
+      - name: Look for a release with this tag
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ] && gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "The release $TAG is already there (published from a draft): nothing to build."
+            echo make=false >> "$GITHUB_OUTPUT"
+          else
+            echo make=true >> "$GITHUB_OUTPUT"
+          fi
+
+  linux:
+    needs: check
+    if: needs.check.outputs.make == 'true'
+    uses: ./.github/workflows/build-linux.yml
+  windows:
+    needs: check
+    if: needs.check.outputs.make == 'true'
+    uses: ./.github/workflows/build-windows.yml
+  mac:
+    needs: check
+    if: needs.check.outputs.make == 'true'
+    uses: ./.github/workflows/build-mac.yml
+  freebsd:
+    needs: check
+    if: needs.check.outputs.make == 'true'
+    uses: ./.github/workflows/build-freebsd.yml
+  haiku:
+    needs: check
+    if: needs.check.outputs.make == 'true'
+    uses: ./.github/workflows/build-haiku.yml
+
+  draft:
+    name: Draft the release
+    needs: [ linux, windows, mac, freebsd, haiku ]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Collect the IDE downloads
+        uses: actions/download-artifact@v7
+        with:
+          pattern: XT7-A-*
+          path: dist
+          merge-multiple: true
+
+      # Engines built apart from the IDE downloads (one Runtime/ tree each)
+      - name: Collect other platforms' engines
+        uses: actions/download-artifact@v7
+        with:
+          pattern: runtime-*
+          path: dist
+
+      - name: Read the build number and the tools
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            version
+            tools/runtimes.py
+          sparse-checkout-cone-mode: false
+          path: src
+
+      # Every platform's standalone engines in one download, for the user's
+      # XT7A folder (each IDE download carries its own platform's only)
+      - name: Gather every platform's engines
+        run: python3 src/tools/runtimes.py dist dist/XT7-A-runtimes.zip
+
+      - name: Keep only the IDE archives and checksum them
+        run: |
+          cd dist
+          find . -type f ! -name 'XT7-A-*.tar.gz' ! -name 'XT7-A-*.zip' -delete
+          find . -mindepth 1 -type d -empty -delete
+          ls -l
+          sha256sum XT7-A-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      # The IDE's Help > Check for Updates reads buildversion from the latest
+      # release (ide/Tools/Toolset/updates/updateURL.txt), and the Toolset.zip
+      # beside it when a release carries one (none does yet)
+      - name: Write buildversion for the update checker
+        run: |
+          sed -n 's/^BUILD_REVISION = //p' src/version | tr -d '\r\n' > dist/buildversion
+          test -s dist/buildversion
+          cat dist/buildversion
+
+      - name: Make the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
+            --draft --target "$GITHUB_SHA" --title "XT7-A $TAG" --generate-notes

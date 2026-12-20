@@ -1,0 +1,25 @@
+<?lc
+-- Smoke test for the server engine: run by tools/ci/check_build_output.py
+-- --server-test. Each line of output is compared with server-smoke.expected.
+put 2 + 2 * 3 & cr
+put the version & cr
+put the number of words of "hello wide world" & cr
+put item 2 of "a,b,c" & cr
+put char 2 to 4 of "abcdef" & cr
+put the number of lines of ("one" & cr & "two" & cr & "three") & cr
+local tList
+put "pear,apple,fig" into tList
+sort items of tList
+put tList & cr
+local tArray
+put 1 into tArray["one"]
+put 2 into tArray["two"]
+put the number of elements of tArray & cr
+put format("%05.2f", 3.14159) & cr
+put base64Encode("XT7-A") & cr
+put base64Decode("T1hUQjc=") & cr
+put decompress(compress("round trip")) & cr
+put matchText("version 7.4.1", "([0-9]+)\.([0-9]+)", tMajor, tMinor) && tMajor & "." & tMinor & cr
+put urlEncode("a b&c") & cr
+put trunc(7.9) & "," & round(2.5) & "," & (17 mod 5) & cr
+?>

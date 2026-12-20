@@ -1,0 +1,14 @@
+<?lc
+-- Text that goes through the system encoding, run by
+-- tools/ci/check_build_output.py --server-test: a shell command and its
+-- output, and an environment variable both ways. On FreeBSD the IDE crashed
+-- once the engine lost the encoding's name (a pointer into the C library's
+-- locale, freed by a later setlocale), so every conversion failed.
+if the platform is "Win32" then
+  put "shell ok" & return & "env true" & return
+else
+  put "shell " & word 1 of shell("echo ok") & return
+  put "abc def" into $XT7A_SYS_TEST
+  put "env " & ($XT7A_SYS_TEST is "abc def") & return
+end if
+?>

@@ -1,0 +1,27 @@
+command revInternal__SetupCustomizationPath
+  local tPath, tOld, tN
+  put the cCustomizationPath of stack "revPreferences" into sCustomizationPath
+  if sCustomizationPath is empty then
+    switch revEnvironmentPlatform()
+    case "Linux"
+      put the folder into tOld
+      set the folder to "~"
+      put the folder & "/my_" into tPath
+      set the folder to tOld
+      put "oxtb,oxtl" into tN
+      break
+    case "Windows"
+      put specialFolderPath(0x0005) & "/My " into tPath
+      put "OXTB,OXTL" into tN
+      break
+    case "MacOS X"
+      put specialFolderPath("docs") & "/My " into tPath
+      put "OXTB,OXTL" into tN
+      break
+    end switch
+    -- OXTB7: OXT Lite 7's folder (My OXTL) stays in use until OXTB7 has its own (My OXTB)
+    if there is no folder (tPath & item 1 of tN) and there is a folder (tPath & item 2 of tN) then delete item 1 of tN
+    put tPath & item 1 of tN into sCustomizationPath
+    revInternal__Log "Message", "Customization Path = " & sCustomizationPath
+  end if
+end revInternal__SetupCustomizationPath

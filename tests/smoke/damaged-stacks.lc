@@ -1,0 +1,32 @@
+<?lc
+-- Damaged stack files, run by tools/ci/check_build_output.py --server-test.
+-- damaged-stacks/README.md says what each is: four of them crashed OXT
+-- Lite 7's engine. The IDE stacks they were made from must open as before.
+local sSmoke
+put $XT7A_SMOKE_DIR into sSmoke
+repeat for each item tFile in "damaged-stacks/card-id-with-the-compact-bit.rev,damaged-stacks/effects-on-a-stack.rev," & \
+      "damaged-stacks/named-set-first.rev,damaged-stacks/set-index-past-the-end.livecode," & \
+      "damaged-stacks/unreadable-array-key.livecode,../../ide/Tools/Toolset/palettes/revprinterchooser.rev," & \
+      "../../ide/Tools/Toolset/palettes/revrestore.livecode"
+   put the last item of replaceText(tFile, "/", ",") & ": " & outcome(sSmoke & "/" & tFile) & cr
+end repeat
+
+function outcome pPath
+   local tName, tOut
+   try
+      put the short name of stack pPath into tName
+   catch tError
+      return "refused: " & the result
+   end try
+   put tName & ", cards " & the number of cards of stack tName & ", sets " & \
+         replaceText(the customPropertySets of stack tName, return, " ") into tOut
+   repeat with i = 1 to the number of cards of stack tName
+      put ", card " & i & ": " & the number of controls of card i of stack tName & " controls" after tOut
+      repeat with j = 1 to the number of fields of card i of stack tName
+         put " " & the number of chars of the text of field j of card i of stack tName after tOut
+      end repeat
+   end repeat
+   delete stack tName
+   return tOut
+end outcome
+?>

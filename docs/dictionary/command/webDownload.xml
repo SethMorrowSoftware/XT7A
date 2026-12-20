@@ -1,0 +1,79 @@
+<doc>
+	<legacy_id>9001</legacy_id>
+	<name>webDownload</name>
+	<type>command</type>
+
+	<syntax>
+		<example>webDownload URL, localDirectory</example>
+	</syntax>
+
+	<synonyms>
+	</synonyms>
+
+	<summary>Starts an asynchronous download of a file or folder over HTTP, handled by the engine.</summary>
+
+	<examples>
+<example>webDownload "http://example.com/files/archive.zip", "/tmp/downloads"</example>
+<example><p>webDownload "http://example.com/updates/Toolset.zip", tFolder</p><p>put it into tJobID</p><p>put the webDownloadStatus of tJobID into tStatus</p></example>
+<example><p>on webDownloadComplete pID, pState, pPath</p><p>  if pState is "complete" then</p><p>    answer "Downloaded to" && pPath</p><p>  end if</p><p>end webDownloadComplete</p></example>
+	</examples>
+
+	<history>
+		<introduced version="7.4.1">Added.</introduced>
+		<deprecated version=""></deprecated>
+		<removed version=""></removed>
+		
+		<experimental version=""></experimental>
+		<nonexperimental version=""></nonexperimental>
+	</history>
+
+	<objects>
+	</objects>
+
+	<platforms>
+		<mac/>
+		<windows/>
+		<linux/>
+	</platforms>
+
+	<classes>
+		<desktop/>
+		<server/>
+	</classes>
+
+	<security>
+		<network/>
+	</security>
+
+
+	<classification>
+		<category>Networks &amp; Communication</category>
+	</classification>
+
+	<references>
+		<function tag="webDownloadStatus">webDownloadStatus Function</function>
+		<function tag="webDownloads">webDownloads Function</function>
+		<function tag="webDownloadChildren">webDownloadChildren Function</function>
+		<command tag="webDownloadCancel">webDownloadCancel Command</command>
+		<command tag="webDownloadPause">webDownloadPause Command</command>
+		<command tag="webDownloadResume">webDownloadResume Command</command>
+		<message tag="webDownloadComplete">webDownloadComplete Message</message>
+	</references>
+
+	<description>
+	<p>Use the <b>webDownload</b> command to fetch a file, or every file in a folder, from a plain HTTP server into a local directory. The download is performed by the engine in the background, so the IDE and your stacks stay responsive while it runs.</p>
+
+	<p><b>Parameters:</b></p>
+	<p><i>URL</i> - The http:// URL to fetch. If the URL ends with a slash (/) it is treated as a folder: the engine requests <i>URL/_index.oxtdir</i> and starts one child download per file listed in that manifest.</p>
+	<p><i>localDirectory</i> - The local folder the file(s) are saved into. Subfolders named by the manifest are created automatically.</p>
+
+	<p><b>Return Value:</b></p>
+	<p>After the command runs, <b>it</b> contains the numeric job ID of the new download. Use this ID with the <command tag="webDownloadCancel">webDownloadCancel</command>, <command tag="webDownloadPause">webDownloadPause</command> and <command tag="webDownloadResume">webDownloadResume</command> commands and the <function tag="webDownloadStatus">webDownloadStatus</function> function.</p>
+
+	<p><b>Comments:</b></p>
+	<p>The file is saved as <i>localDirectory</i>/<i>basename of URL</i>. While it downloads, the data accumulates in a sidecar file named <i>&lt;file&gt;.oxtpart</i>. If the transfer is interrupted, a later <b>webDownload</b> of the same URL into the same directory resumes where it left off using an HTTP Range request.</p>
+	<p>When a manifest entry (or a folder download) supplies a SHA-256 checksum, the engine verifies the assembled file against it and only then moves it into place with an atomic rename, so a corrupt or partial download can never silently replace a good file.</p>
+	<p>Only plain HTTP is supported: <b>webDownload</b> does not use libURL, curl, or any external library. HTTP redirects are followed automatically.</p>
+	<p>When the job reaches a final state the engine sends the <message tag="webDownloadComplete">webDownloadComplete</message> message to the object that issued the command.</p>
+	</description>
+</doc>

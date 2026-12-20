@@ -1,0 +1,78 @@
+on preOpenStack
+   if the platform is "MacOS" and char 1 of the systemVersion is in "12" then
+      set the title of this stack to " "
+      set the loc of grp "Mac Switcher" to the cVisibleLoc of grp "Mac Switcher"
+      set the loc of grp "Win Switcher" to -100,-100
+      set the loc of grp "Linux Switcher" to -100,-100
+      repeat with i=1 to the num of btns in this stack
+         if the cPlatformChange of btn i then
+            set the showIcon of btn i to true
+            if the cMacIcon of btn i is empty then
+               set the showIcon of btn i to false
+               next repeat 
+            end if
+            set the icon of btn i to the cMacIcon of btn i -- patch this back
+            --set the icon of btn i to the cMacHiliteIcon of btn i
+            set the hiliteIcon of btn i to the cMacHiliteIcon of btn i
+            if the cMacIcon of btn i is empty then set the showIcon of btn i to false
+         end if  
+      end repeat    
+   else if the platform is "Win32" then 
+      set the title of this stack to "Tools"
+      set the loc of grp "Win Switcher" to the cVisibleLoc of grp "Win Switcher"
+      set the loc of grp "Mac Switcher" to -100,-100
+      set the loc of grp "Linux Switcher" to -100,-100
+      repeat with i=1 to the num of btns in this stack
+         if the cPlatformChange of btn i then
+            local tWinIcon, tWinHiliteIcon
+            #Marcus: adding in Vista skinning
+            if word 2 of the systemVersion < 6.0 then -- it is not Vista
+               put the cWinIcon of button i into tWinIcon
+               put the cWinHiliteIcon of button i into tWinHiliteIcon
+            else -- it is Vista
+               put the cWinVistaIcon of button i into tWinIcon
+               put the cWinVistaHiliteIcon of button i into tWinHiliteIcon
+               -- If the Vista icon does not exist, revert to XP.
+               if tWinIcon is empty or tWinHiliteIcon is empty then
+                  put the cWinIcon of button i into tWinIcon
+                  put the cWinHiliteIcon of button i into tWinHiliteIcon
+               end if
+            end if
+            set the showIcon of btn i to true
+            if tWinIcon is empty then
+               set the showIcon of btn i to false
+               next repeat
+            end if
+            set the icon of btn i to tWinIcon --the cWinIcon of btn i -- patch this back
+            --set the icon of btn i to the cWinHiliteIcon of btn i
+            set the hiliteIcon of btn i to tWinHiliteIcon --the cWinHiliteIcon of btn i
+         end if
+      end repeat
+   else
+      -- Liunx or Mac OS 9
+      set the title of this stack to "Tools"
+      set the loc of grp "Linux Switcher" to the cVisibleLoc of grp "Linux Switcher"
+      set the loc of grp "Mac Switcher" to -100,-100
+      set the loc of grp "Win Switcher" to -100,-100
+      repeat with i=1 to the num of btns in this stack
+         if the cPlatformChange of btn i then
+            set the showIcon of btn i to true
+            if the cLinuxIcon of btn i is empty then
+               set the showIcon of btn i to false
+               next repeat
+            end if
+            set the icon of btn i to the cLinuxIcon of btn i
+            set the hiliteIcon of btn i to the cLinuxHiliteIcon of btn i
+            if the cLinuxIcon of btn i is empty then set the showIcon of btn i to false
+         end if
+      end repeat
+   end if
+   
+   initializeImageTools
+   -- OK-2006-09-19: Fix to make the stack remember the last position of the paint tools
+   if the cRevToolsPaintToolsVisible of stack "revPreferences" then
+      paintToolsShow
+   else
+      paintToolsHide
+   end if
+end preOpenStack

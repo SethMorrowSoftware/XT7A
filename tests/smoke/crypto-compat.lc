@@ -1,0 +1,32 @@
+<?lc
+-- encrypt, decrypt, the cipherNames and the digests, run by
+-- tools/ci/check_build_output.py --server-test. crypto-compat.expected is
+-- what OXT Lite 7 printed with OpenSSL 1.1.1 (Linux x86_64): OpenSSL 3
+-- must give the same, byte for byte. The key/iv lines keep the old quirks
+-- too: a key of the wrong size is refused and leaves "it" as it was.
+put "md5 " & base64Encode(md5Digest("The quick brown fox")) & cr
+put "sha1 " & base64Encode(sha1Digest("The quick brown fox")) & cr
+-- The AES-CBC-HMAC "stitched" ciphers exist only on x86_64 with AES-NI,
+-- with OpenSSL 1.1.1 as with 3, so the list leaves them out: what is left
+-- is the same on every platform
+local tCiphers
+put the cipherNames into tCiphers
+filter tCiphers without "*-hmac-*"
+put "ciphers " & the number of lines of tCiphers & cr
+put "cipherlist " & replaceText(tCiphers, return, ",") & cr
+repeat for each item tC in "aes-128-cbc,aes-256-cbc,bf-cbc,des-ede3-cbc,des-cbc,rc4,rc2-cbc,cast5-cbc,aes-256-ecb"
+  local tEnc, tDec, tR
+  encrypt "Hello, xTalk world! 1234567890" using tC with key "0123456789abcdef0123456789abcdef" and iv "abcdefghijklmnop"
+  put the result into tR
+  put it into tEnc
+  decrypt tEnc using tC with key "0123456789abcdef0123456789abcdef" and iv "abcdefghijklmnop"
+  put tC & " key/iv: " & tR & " | " & base64Encode(tEnc) & " | " & it & cr
+  encrypt "Hello, xTalk world!" using tC with password "secret" and salt "12345678"
+  put the result into tR
+  put it into tEnc
+  decrypt tEnc using tC with password "secret" and salt "12345678"
+  put tC & " password: " & tR & " | " & base64Encode(tEnc) & " | " & it & cr
+end repeat
+encrypt "x" using "no-such-cipher" with password "p"
+put "bad cipher: " & the result & cr
+?>

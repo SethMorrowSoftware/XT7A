@@ -1,0 +1,66 @@
+<doc>
+	<legacy_id>9006</legacy_id>
+	<name>webDownloads</name>
+	<type>function</type>
+
+	<syntax>
+		<example>the webDownloads</example>
+		<example>webDownloads()</example>
+	</syntax>
+
+	<synonyms>
+	</synonyms>
+
+	<summary>Lists every download job the engine currently knows about.</summary>
+
+	<examples>
+<example>put the webDownloads into tJobs</example>
+<example><p>repeat for each key tID in the webDownloads</p><p>  put tID &amp;&amp; the webDownloads[tID] &amp; return</p><p>end repeat</p></example>
+	</examples>
+
+	<history>
+		<introduced version="7.4.1">Added.</introduced>
+		<deprecated version=""></deprecated>
+		<removed version=""></removed>
+		
+		<experimental version=""></experimental>
+		<nonexperimental version=""></nonexperimental>
+	</history>
+
+	<objects>
+	</objects>
+
+	<platforms>
+		<mac/>
+		<windows/>
+		<linux/>
+	</platforms>
+
+	<classes>
+		<desktop/>
+		<server/>
+	</classes>
+
+	<security>
+		<network/>
+	</security>
+
+
+	<classification>
+		<category>Networks &amp; Communication</category>
+	</classification>
+
+	<references>
+		<command tag="webDownload">webDownload Command</command>
+		<function tag="webDownloadStatus">webDownloadStatus Function</function>
+		<function tag="webDownloadChildren">webDownloadChildren Function</function>
+	</references>
+
+	<description>
+	<p>Use the <b>webDownloads</b> function to enumerate the engine's download jobs.</p>
+
+	<p><b>Return Value:</b></p>
+	<p>An array whose keys are job IDs and whose values are each job's current state (<i>queued</i>, <i>connecting</i>, <i>downloading</i>, <i>paused</i>, <i>verifying</i>, <i>complete</i>, <i>cancelled</i>, <i>timeout</i> or <i>error</i>). When no downloads exist the array is empty.</p>
+	<p>Use each key with the <function tag="webDownloadStatus">webDownloadStatus</function> function to get the full record for a job.</p>
+	</description>
+</doc>

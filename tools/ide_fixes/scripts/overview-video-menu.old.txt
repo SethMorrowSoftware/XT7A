@@ -1,0 +1,51 @@
+on menuPick pWhich
+  put "menuPick=" & pWhich & cr after url "file:/tmp/mex-trace.log"
+  global gREVStackName, gREVvideoclips
+  put revSelvideoclips() into tvideoclips
+  switch pWhich
+  case "Property Inspector"
+    repeat for each line l in tvideoclips
+      send "revBuildPropertyPalette l" to stack "revTemplatePalette"
+    end repeat
+    break
+  case "Edit Script"
+    repeat for each line l in tvideoclips
+      edit script of l
+    end repeat
+    break
+  case "Play"
+    --can't use long id
+    choose browse tool
+    repeat for each item i in the hilitedLines of fld "videoclips"
+      play videoclip (item 1 of line i of gREVvideoclips) of stack gREVStackName
+    end repeat
+    break
+  case "Stop"
+    play stop
+    break
+  case "Delete"
+    repeat for each line l in tvideoclips
+      delete l
+    end repeat
+    revRefreshVideo true
+    
+    # OK-2008-03-20: Bug 6158
+    revSetEdited (the short name of stack gREVStackName)
+    
+    break
+  case "Export to file..."
+    put "export: " & varname & "=" & tvideoclips & cr after url "file:/tmp/mex-trace.log"
+    repeat for each line l in tvideoclips
+      put the short name of l into tName
+      if not (tName ends with ".mov") then put ".mov" after tName
+      ask file "Export video as:" with tName
+      put "  askfile it=" & it & cr after url "file:/tmp/mex-trace.log"
+      if it is not empty then
+        _internal media export l to it
+        put "  result=" & the result & cr after url "file:/tmp/mex-trace.log"
+        if the result is not empty then answer error the result
+      end if
+    end repeat
+    break
+  end switch
+end menuPick

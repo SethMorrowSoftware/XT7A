@@ -1,0 +1,7 @@
+card-id-with-the-compact-bit.rev: Printer Chooser, cards 1, sets cREVGeneral, card 1: 11 controls 8 0
+effects-on-a-stack.rev: refused: stack is corrupted, check for ~ backup file
+named-set-first.rev: Printer Chooser, cards 1, sets cREVGeneral, card 1: 11 controls 8 0
+set-index-past-the-end.livecode: refused: stack is corrupted, check for ~ backup file
+unreadable-array-key.livecode: refused: stack is corrupted, check for ~ backup file
+revprinterchooser.rev: Printer Chooser, cards 1, sets cREVGeneral, card 1: 11 controls 8 0
+revrestore.livecode: revRestore, cards 1, sets cREVGeneral, card 1: 4 controls

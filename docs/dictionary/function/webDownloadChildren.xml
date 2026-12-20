@@ -1,0 +1,68 @@
+<doc>
+	<legacy_id>9007</legacy_id>
+	<name>webDownloadChildren</name>
+	<type>function</type>
+
+	<syntax>
+		<example>the webDownloadChildren of jobID</example>
+		<example>webDownloadChildren(jobID)</example>
+	</syntax>
+
+	<synonyms>
+	</synonyms>
+
+	<summary>Lists the child downloads spawned by a folder download.</summary>
+
+	<examples>
+<example>put the webDownloadChildren of tFolderJob into tKids</example>
+<example><p>repeat for each item tID in the webDownloadChildren of tJob</p><p>  put the webDownloadStatus of tID into tStatus</p><p>end repeat</p></example>
+	</examples>
+
+	<history>
+		<introduced version="7.4.1">Added.</introduced>
+		<deprecated version=""></deprecated>
+		<removed version=""></removed>
+		
+		<experimental version=""></experimental>
+		<nonexperimental version=""></nonexperimental>
+	</history>
+
+	<objects>
+	</objects>
+
+	<platforms>
+		<mac/>
+		<windows/>
+		<linux/>
+	</platforms>
+
+	<classes>
+		<desktop/>
+		<server/>
+	</classes>
+
+	<security>
+		<network/>
+	</security>
+
+
+	<classification>
+		<category>Networks &amp; Communication</category>
+	</classification>
+
+	<references>
+		<command tag="webDownload">webDownload Command</command>
+		<function tag="webDownloadStatus">webDownloadStatus Function</function>
+		<function tag="webDownloads">webDownloads Function</function>
+	</references>
+
+	<description>
+	<p>Use the <b>webDownloadChildren</b> function to find the individual file jobs a folder download has spawned.</p>
+
+	<p><b>Parameters:</b></p>
+	<p><i>jobID</i> - The job ID returned in <b>it</b> by <command tag="webDownload">webDownload</command>.</p>
+
+	<p><b>Return Value:</b></p>
+	<p>A comma-separated list of job IDs, one per file listed in the folder's <i>_index.oxtdir</i> manifest. For a plain file download, or before the manifest has been read, the result is empty. Query each child ID with <function tag="webDownloadStatus">webDownloadStatus</function>.</p>
+	</description>
+</doc>

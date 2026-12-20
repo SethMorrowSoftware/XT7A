@@ -1,0 +1,122 @@
+# Builds the XT7-A engines and externals for FreeBSD x86_64 with
+# tools/build-freebsd.sh, the script developers run (clang and lld against
+# a FreeBSD 14.2 sysroot, on Linux), makes the IDE folder with
+# tools/package.py, and tests both on FreeBSD itself: tools/ci/freebsd_vm.py
+# starts FreeBSD 14.4 in QEMU, runs the server smoke test there and starts
+# the IDE under Xvfb (tools/ci/ide_smoke.py). The IDE and the engines are
+# kept as artifacts; release.yml puts the IDE in the release, and its
+# Runtime/FreeBSD folder in XT7-A-runtimes.zip.
+
+name: Build (FreeBSD)
+
+on:
+  push:
+    branches: [ main ]
+    paths-ignore: [ '*.md', 'docs/**', 'plans/**' ]
+  pull_request:
+    paths-ignore: [ '*.md', 'docs/**', 'plans/**' ]
+  workflow_dispatch:
+  workflow_call:
+
+# One group for each workflow that runs this one: a release (which calls
+# it) and CI on a push to main must not cancel each other (a release made
+# from main cancelled main's CI for 7.4.3)
+concurrency:
+  group: build-freebsd-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: FreeBSD x86_64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Install the build tools and QEMU
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential python3 perl \
+            bison flex pkg-config file zstd xz-utils clang-18 lld-18 llvm-18 \
+            qemu-system-x86 qemu-utils xorriso openssh-client
+          # let QEMU use KVM
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # (restored here and saved straight after the build, so that a later
+      # failure does not throw away the slow download of FreeBSD's base)
+      - name: Restore the prebuilt libraries and the FreeBSD sysroot
+        id: sysroot
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            prebuilt/downloads
+            thirdparty/BSD/freebsd-sysroot
+          key: freebsd-x86_64-${{ hashFiles('prebuilt/versions/xt7a', 'tools/freebsd_sysroot.py') }}
+
+      - name: Build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/build-freebsd.sh
+
+      - name: Save the prebuilt libraries and the FreeBSD sysroot
+        if: steps.sysroot.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            prebuilt/downloads
+            thirdparty/BSD/freebsd-sysroot
+          key: ${{ steps.sysroot.outputs.cache-primary-key }}
+
+      - name: Check the build output
+        run: python3 tools/ci/check_build_output.py freebsd-x86_64-bin
+
+      - name: Make the IDE folder
+        run: python3 tools/package.py freebsd-x86_64-bin --out XT7-A-freebsd-x86_64
+
+      - name: Restore FreeBSD's image
+        id: vmimage
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/xt7a-vm
+          # (the image is FreeBSD's own; RELEASE in freebsd_vm.py names it)
+          key: freebsd-vm-14.4-RELEASE
+
+      - name: On FreeBSD, run the server smoke test and start the IDE
+        run: python3 tools/ci/freebsd_vm.py XT7-A-freebsd-x86_64 freebsd-x86_64-bin
+
+      - name: Save FreeBSD's image
+        if: always() && steps.vmimage.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/xt7a-vm
+          key: ${{ steps.vmimage.outputs.cache-primary-key }}
+
+      - name: Pack the IDE
+        run: tar -czf XT7-A-freebsd-x86_64.tar.gz XT7-A-freebsd-x86_64
+
+      - name: Upload the IDE
+        uses: actions/upload-artifact@v7
+        with:
+          name: XT7-A-freebsd-x86_64
+          path: XT7-A-freebsd-x86_64.tar.gz
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload the engines
+        uses: actions/upload-artifact@v7
+        with:
+          name: engines-freebsd-x86_64
+          path: |
+            freebsd-x86_64-bin
+            !freebsd-x86_64-bin/*.dbg
+          retention-days: 30

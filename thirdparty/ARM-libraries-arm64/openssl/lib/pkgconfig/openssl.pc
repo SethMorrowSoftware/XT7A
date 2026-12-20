@@ -1,0 +1,9 @@
+prefix=/Users/xtdev/Cascade/Livecode-Community-9.6.3/livecode/ARM-libraries-arm64/openssl
+exec_prefix=${prefix}
+libdir=${exec_prefix}/lib
+includedir=${prefix}/include
+
+Name: OpenSSL
+Description: Secure Sockets Layer and cryptography libraries and tools
+Version: 1.1.1w
+Requires: libssl libcrypto

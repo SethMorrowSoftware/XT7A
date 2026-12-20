@@ -1,0 +1,101 @@
+# Builds the XT7-A engines and externals for macOS with tools/build-mac.sh,
+# the script developers run, as universal (x86_64 and arm64) binaries for
+# macOS 10.15 and later (11.0 for arm64), puts the IDE into xt7a.app with
+# tools/package.py, starts it (tools/ci/ide_smoke.py), and keeps both as
+# artifacts.
+#
+# macos-15 runners are Apple Silicon; the x86_64 slice is built by the same
+# Xcode. The prebuilt OpenSSL, Curl and ICU libraries come from the release
+# named in prebuilt/versions/xt7a and are universal already.
+
+name: Build (macOS)
+
+on:
+  push:
+    branches: [ main ]
+    paths-ignore: [ '*.md', 'docs/**', 'plans/**' ]
+  pull_request:
+    paths-ignore: [ '*.md', 'docs/**', 'plans/**' ]
+  workflow_dispatch:
+  # release.yml builds every platform through this workflow.
+  workflow_call:
+
+# One group for each workflow that runs this one: a release (which calls
+# it) and CI on a push to main must not cancel each other (a release made
+# from main cancelled main's CI for 7.4.3)
+concurrency:
+  group: build-mac-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: macOS universal
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Cache the prebuilt libraries
+        uses: actions/cache@v6
+        with:
+          path: prebuilt/downloads
+          key: prebuilts-mac-${{ hashFiles('prebuilt/versions/xt7a') }}
+
+      - name: Build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/build-mac.sh
+
+      - name: Upload the build log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: log-mac
+          path: _build/xcodebuild.log
+          retention-days: 14
+
+      - name: Check the build output and run the server smoke test
+        run: python3 tools/ci/check_build_output.py mac-bin --server-test
+
+      - name: Make the IDE app
+        run: python3 tools/package.py mac-bin --out XT7-A-mac
+
+      # and again in dark mode (the runner's setting, put back after)
+      - name: Start the IDE and check its externals and toolbar
+        run: python3 tools/ci/ide_smoke.py XT7-A-mac mac-bin --dark-desktop --shots screens
+
+      - name: Upload the pictures of the IDE
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screens-mac
+          path: screens
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # ditto keeps the bundles' links, executable bits and metadata.
+      - name: Pack the IDE
+        run: ditto -c -k --sequesterRsrc --keepParent XT7-A-mac/xt7a.app XT7-A-mac.zip
+
+      - name: Upload the IDE
+        uses: actions/upload-artifact@v7
+        with:
+          name: XT7-A-mac
+          path: XT7-A-mac.zip
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload the engines
+        uses: actions/upload-artifact@v7
+        with:
+          name: engines-mac
+          path: |
+            mac-bin
+            !mac-bin/*.dSYM
+          retention-days: 30

@@ -1,0 +1,66 @@
+#!/bin/bash
+#
+# build-remote-release.sh - Sync this Linux tree to the Apple Silicon Mac
+# and run build-release.sh there remotely (macOS x86_64 Release build).
+#
+# This machine is the source of truth. Changes are pushed one-way:
+#   Linux -> Mac. Files are only ever modified/deleted ON THE MAC.
+#
+# Output: _build/mac/Release/xt7a.app  (on the Mac)
+#
+# Usage:
+#   bash build-remote-release.sh            # sync + build
+#   bash build-remote-release.sh --no-sync  # build only, skip sync
+
+set -e
+
+# --- Configuration -------------------------------------------------------
+MAC_HOST="build@10.255.255.254"
+LOCAL_TREE="/home/user/CascadeProjects/Livecode-Community-7.4.1"
+REMOTE_TREE="/Users/xtdev/Cascade/Livecode-Community-7.4.1"
+REMOTE_SCRIPT="build-release.sh"
+OUTPUT_APP="_build/mac/Release/xt7a.app"
+
+# Directories excluded from the sync (build outputs + Mac junk files)
+EXCLUDES=(_build _cache .git .DS_Store)
+
+# --- Args ----------------------------------------------------------------
+DO_SYNC=1
+for arg in "$@"; do
+    case "$arg" in
+        --no-sync)  DO_SYNC=0 ;;
+        *) echo "Unknown argument: $arg"; exit 2 ;;
+    esac
+done
+
+log() { echo "[$(date '+%H:%M:%S')] $*"; }
+
+# --- Step 1: Sync Linux -> Mac (deletions happen only on the Mac) --------
+if [ "$DO_SYNC" -eq 1 ]; then
+    log "Syncing $LOCAL_TREE -> $MAC_HOST:$REMOTE_TREE"
+    RSYNC_ARGS=(-a --delete --stats)
+    for ex in "${EXCLUDES[@]}"; do
+        RSYNC_ARGS+=(--exclude="$ex")
+    done
+    rsync "${RSYNC_ARGS[@]}" "$LOCAL_TREE/" "$MAC_HOST:$REMOTE_TREE/" \
+        | tail -15
+    log "Sync complete."
+else
+    log "Skipping sync (--no-sync)."
+fi
+
+# --- Step 2: Run the build on the Mac, streaming output -------------------
+log "Starting remote build ($REMOTE_SCRIPT) on $MAC_HOST ..."
+set +e
+ssh "$MAC_HOST" "cd '$REMOTE_TREE' && bash $REMOTE_SCRIPT"
+RC=$?
+set -e
+
+# --- Step 3: Report --------------------------------------------------------
+if [ "$RC" -eq 0 ]; then
+    log "REMOTE BUILD SUCCEEDED (exit 0)"
+    ssh "$MAC_HOST" "ls -lh '$REMOTE_TREE/$OUTPUT_APP/Contents/MacOS/xt7a' 2>/dev/null"
+else
+    log "REMOTE BUILD FAILED (exit $RC)"
+fi
+exit "$RC"

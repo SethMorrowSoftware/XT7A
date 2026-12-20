@@ -1,0 +1,190 @@
+# Builds the XT7-A engines and externals for Linux x86_64, arm64, x86 and arm with
+# tools/build-linux.sh, the script developers run, makes the portable IDE
+# folder with tools/package.py, starts that IDE under a virtual display
+# (tools/ci/ide_smoke.py), compiles its scripts and runs the IDE tests
+# with its engine (tools/ci/ide_checks.py), and keeps both as artifacts.
+#
+# Ubuntu 24.04 with GCC 13, the toolchain OXT Lite 7's Linux builds used.
+# The prebuilt OpenSSL, Curl and ICU libraries come from the release named
+# in prebuilt/versions/xt7a.
+
+name: Build (Linux)
+
+on:
+  push:
+    branches: [ main ]
+    paths-ignore: [ '*.md', 'docs/**', 'plans/**' ]
+  pull_request:
+    paths-ignore: [ '*.md', 'docs/**', 'plans/**' ]
+  workflow_dispatch:
+  # release.yml builds every platform through this workflow.
+  workflow_call:
+
+# One group for each workflow that runs this one: a release (which calls
+# it) and CI on a push to main must not cancel each other (a release made
+# from main cancelled main's CI for 7.4.3)
+concurrency:
+  group: build-linux-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Linux ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # x86_64 and arm64 also carry the SteamOS runtime (the same
+          # engine with GTK 2 beside it, tools/steamos_runtime.py).
+          - arch: x86_64
+            runner: ubuntu-24.04
+            steamos: SteamOS x64
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            steamos: SteamOS arm64
+          # 32-bit x86, built with -m32 against Ubuntu's i386 libraries.
+          - arch: x86
+            runner: ubuntu-24.04
+            multiarch: i386
+            extra: gcc-multilib g++-multilib
+          # 32-bit ARM (armv7 hard float), cross-compiled against Ubuntu's
+          # armhf libraries; the tests run the ARM engines under qemu.
+          - arch: arm
+            runner: ubuntu-24.04
+            multiarch: armhf
+            ports: true
+            extra: gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf qemu-user-static binfmt-support
+    steps:
+      - name: Install the build tools and libraries
+        env:
+          MULTIARCH: ${{ matrix.multiarch }}
+          PORTS: ${{ matrix.ports }}
+          EXTRA: ${{ matrix.extra }}
+        run: |
+          libs="libx11-dev libxext-dev libxrender-dev libxft-dev libxinerama-dev
+            libxv-dev libxcursor-dev libfreetype6-dev libfontconfig1-dev
+            libexpat1-dev libgtk2.0-dev libpopt-dev libgl-dev libglu1-mesa-dev"
+          if [ -n "$MULTIARCH" ]; then
+            if [ "$PORTS" = true ]; then
+              # ARM packages come from ports.ubuntu.com; keep the main
+              # archive to the runner's own architectures.
+              sudo sed -i 's|^Types: deb$|Types: deb\nArchitectures: amd64 i386|' \
+                /etc/apt/sources.list.d/ubuntu.sources
+              printf '%s\n' 'Types: deb' 'URIs: http://ports.ubuntu.com/ubuntu-ports/' \
+                'Suites: noble noble-updates noble-security' 'Components: main universe' \
+                "Architectures: $MULTIARCH" \
+                'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg' |
+                sudo tee /etc/apt/sources.list.d/ports.sources
+            fi
+            sudo dpkg --add-architecture "$MULTIARCH"
+            libs="$(for p in $libs; do printf '%s:%s ' "$p" "$MULTIARCH"; done)"
+          fi
+          sudo apt-get update -qq
+          # --force-overwrite: Ubuntu 24.04's i386 and amd64 pango -dev
+          # packages ship different copies of one shared .gir file.
+          sudo apt-get -o Dpkg::Options::=--force-overwrite install -y --no-install-recommends \
+            build-essential python3 perl bison flex pkg-config file xvfb $EXTRA $libs
+          gcc --version | sed -n 1p
+          if [ "$MULTIARCH" = armhf ]; then
+            ls /proc/sys/fs/binfmt_misc/qemu-arm
+          fi
+
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Cache the prebuilt libraries
+        uses: actions/cache@v6
+        with:
+          path: prebuilt/downloads
+          key: prebuilts-linux-${{ matrix.arch }}-${{ hashFiles('prebuilt/versions/xt7a') }}
+
+      - name: Build
+        # The release that holds the prebuilt libraries is read with the
+        # workflow's own read-only token while the repository is private.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/build-linux.sh --arch ${{ matrix.arch }}
+
+      - name: Check the build output and run the server smoke test
+        run: python3 tools/ci/check_build_output.py linux-${{ matrix.arch }}-bin --server-test
+
+      - name: Make the portable IDE folder
+        run: python3 tools/package.py linux-${{ matrix.arch }}-bin --out XT7-A-linux-${{ matrix.arch }}
+
+      - name: Add the SteamOS runtime
+        if: matrix.steamos
+        run: python3 tools/steamos_runtime.py XT7-A-linux-${{ matrix.arch }}
+
+      - name: Start the IDE and check its externals, toolbar and text
+        run: >
+          xvfb-run -a -s "-screen 0 1280x800x24"
+          python3 tools/ci/ide_smoke.py XT7-A-linux-${{ matrix.arch }} linux-${{ matrix.arch }}-bin
+          --shots screens
+
+      # pictures of the toolbar, the Tools palette and the About box, in a
+      # light and a dark desktop, to look at
+      - name: Upload the pictures of the IDE
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screens-linux-${{ matrix.arch }}
+          path: screens
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # Every IDE script compiles (a script that does not has no handlers
+      # in the IDE at all), and the IDE tests in tests/ide pass
+      - name: Compile the IDE's scripts and run the IDE tests
+        run: python3 tools/ci/ide_checks.py XT7-A-linux-${{ matrix.arch }}
+
+      # Save as Standalone, as a user would, for SteamOS; the app must take
+      # GTK 2 from its own lib/ folder. On x86_64 it also runs in Arch Linux
+      # (SteamOS 3's base) with GTK 3 and no GTK 2, as on a Steam Deck.
+      - name: Build a SteamOS standalone and start it
+        if: matrix.steamos
+        env:
+          TARGET: ${{ matrix.steamos }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          xvfb-run -a -s "-screen 0 1280x800x24" python3 tools/ci/standalone_smoke.py \
+            build "XT7-A-linux-$ARCH" "linux-$ARCH-bin" "$TARGET" steamos-app
+          mkdir -p steamos-report
+          XT7A_APP_REPORT="$PWD/steamos-report/runner.txt" \
+            timeout 120 xvfb-run -a steamos-app/XT7-ASmoke/XT7-ASmoke 2>/dev/null || true
+          python3 tools/ci/standalone_smoke.py check steamos-app/XT7-ASmoke steamos-report/runner.txt
+          if [ "$ARCH" = x86_64 ]; then
+            tools/ci/steamos_container.sh steamos-app/XT7-ASmoke steamos-report/arch.txt
+            python3 tools/ci/standalone_smoke.py check steamos-app/XT7-ASmoke steamos-report/arch.txt
+            # the same engine from the user's Runtime folder (My XT7A), where
+            # XT7-A-runtimes.zip puts the other platforms' engines
+            xvfb-run -a -s "-screen 0 1280x800x24" python3 tools/ci/standalone_smoke.py \
+              build "XT7-A-linux-$ARCH" "linux-$ARCH-bin" "$TARGET" steamos-user-app user
+          fi
+
+      # A tar keeps the executable bits that an artifact's zip would lose.
+      - name: Pack the IDE
+        run: tar -czf XT7-A-linux-${{ matrix.arch }}.tar.gz XT7-A-linux-${{ matrix.arch }}
+
+      - name: Upload the IDE
+        uses: actions/upload-artifact@v7
+        with:
+          name: XT7-A-linux-${{ matrix.arch }}
+          path: XT7-A-linux-${{ matrix.arch }}.tar.gz
+          compression-level: 0
+          retention-days: 30
+
+      - name: Upload the engines
+        uses: actions/upload-artifact@v7
+        with:
+          name: engines-linux-${{ matrix.arch }}
+          path: |
+            linux-${{ matrix.arch }}-bin
+            !linux-${{ matrix.arch }}-bin/*.dbg
+          retention-days: 30

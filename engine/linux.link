@@ -1,0 +1,20 @@
+SECTIONS
+{
+	.icon :
+	{
+		*(.icon);
+	}
+
+	.payload :
+	{
+		*(.payload);
+	}
+
+	. = ALIGN(0x1000);
+	.project :
+	{
+		*(.project);
+	}
+}
+INSERT AFTER .bss;
+

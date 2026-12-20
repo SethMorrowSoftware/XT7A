@@ -1,0 +1,34 @@
+command _revSizeToolbarButtons
+   local tBtnList, tBtnName, tBtnLeft, tBtnRight, tBtnWidth, tGap, myOldTL
+   put 7 into tGap
+   
+   # List of toolbar buttons (top ~30, visible on the toolbar)
+   -- put "Object Properties,Edit Script,Message Box,Group Controls,Edit Group,Select Grouped Controls,Suppress Messages,Suppress Errors,Rev Online,Tutorials,ResourceCenter,help1,Deploy" into tBtnList
+   put "Object Properties,Edit Script,Message Box,Group Controls,Edit Group,Select Grouped Controls,Suppress Messages,Suppress Errors,help1,Deploy" into tBtnList
+   
+   # Start from the leftmost button's original left
+   put the left of button "Object Properties" of this card into tBtnLeft
+   
+   repeat for each item tBtnName in tBtnList
+      if there is a button tBtnName of this card then
+         # Set width to formattedWidth
+         put the formattedWidth of button tBtnName of this card into tBtnWidth
+         add 3 to tBtnWidth # padding for icon+text buttons
+         set the width of button tBtnName of this card to tBtnWidth
+         set the left of button tBtnName of this card to tBtnLeft
+         put tBtnLeft + tBtnWidth + tGap into tBtnLeft
+      end if
+   end repeat
+   
+   # Adjust stack width to fit the last button plus some margin
+   put the topLeft of this stack into myOldTL
+   put the right of btn "Deploy" + 10 into tBtnRight -- assuming "Deploy" (Test) is last button
+   set the width of this stack to tBtnRight
+   set the topLeft of this stack to myOldTL
+
+   # Resize the Divider button to match the stack width
+   if there is a button "Divider" of this card then
+      set the width of button "Divider" of this card to the width of this stack
+      set the left of button "Divider" of this card to 0
+   end if
+end _revSizeToolbarButtons

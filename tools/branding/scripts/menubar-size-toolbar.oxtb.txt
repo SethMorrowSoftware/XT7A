@@ -1,0 +1,10 @@
+command _revSizeToolbarButtons
+   -- OXTB7: the pictures of the toolbar and the spacing of the toolbar and
+   -- of the menus are set by stack "oxtbToolbar"
+   -- (libraries/oxtbtoolbar.livecodescript); without it the toolbar keeps
+   -- the places this stack gives it
+   try
+      dispatch "oxtbToolbarSetup" to stack "oxtbToolbar"
+   catch tError
+   end try
+end _revSizeToolbarButtons

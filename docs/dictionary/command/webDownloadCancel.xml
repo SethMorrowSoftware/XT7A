@@ -1,0 +1,70 @@
+<doc>
+	<legacy_id>9002</legacy_id>
+	<name>webDownloadCancel</name>
+	<type>command</type>
+
+	<syntax>
+		<example>webDownloadCancel jobID</example>
+	</syntax>
+
+	<synonyms>
+	</synonyms>
+
+	<summary>Cancels an in-progress engine download job.</summary>
+
+	<examples>
+<example>webDownloadCancel tJobID</example>
+<example><p>on mouseUp</p><p>  webDownloadCancel sCurrentDownload</p><p>  put empty into sCurrentDownload</p><p>end mouseUp</p></example>
+	</examples>
+
+	<history>
+		<introduced version="7.4.1">Added.</introduced>
+		<deprecated version=""></deprecated>
+		<removed version=""></removed>
+		
+		<experimental version=""></experimental>
+		<nonexperimental version=""></nonexperimental>
+	</history>
+
+	<objects>
+	</objects>
+
+	<platforms>
+		<mac/>
+		<windows/>
+		<linux/>
+	</platforms>
+
+	<classes>
+		<desktop/>
+		<server/>
+	</classes>
+
+	<security>
+		<network/>
+	</security>
+
+
+	<classification>
+		<category>Networks &amp; Communication</category>
+	</classification>
+
+	<references>
+		<command tag="webDownload">webDownload Command</command>
+		<command tag="webDownloadPause">webDownloadPause Command</command>
+		<command tag="webDownloadResume">webDownloadResume Command</command>
+		<function tag="webDownloadStatus">webDownloadStatus Function</function>
+		<message tag="webDownloadComplete">webDownloadComplete Message</message>
+	</references>
+
+	<description>
+	<p>Use the <b>webDownloadCancel</b> command to abort a download started with <command tag="webDownload">webDownload</command>.</p>
+
+	<p><b>Parameters:</b></p>
+	<p><i>jobID</i> - The job ID returned in <b>it</b> by the <command tag="webDownload">webDownload</command> command.</p>
+
+	<p><b>Comments:</b></p>
+	<p>The job's state becomes <i>cancelled</i> and the engine sends a <message tag="webDownloadComplete">webDownloadComplete</message> message with that state. The partially received data is left in the <i>&lt;file&gt;.oxtpart</i> sidecar, so issuing <command tag="webDownload">webDownload</command> again for the same URL and directory resumes from where the download stopped. To discard a partial download entirely, delete the <i>.oxtpart</i> file.</p>
+	<p>Cancelling a job that has already finished has no effect.</p>
+	</description>
+</doc>

@@ -1,0 +1,7 @@
+# The third-party sources tools/build_prebuilts.py builds the prebuilt
+# libraries from: name, version, the official download, and its SHA-256.
+# OpenSSL's matches the .sha256 file OpenSSL publishes beside the release;
+# curl's is of the tarball on curl's own GitHub release (the same file
+# curl.se serves). A download that does not match is refused.
+openssl 3.5.9 https://github.com/openssl/openssl/releases/download/openssl-3.5.9/openssl-3.5.9.tar.gz 603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a
+curl 8.22.0 https://github.com/curl/curl/releases/download/curl-8_22_0/curl-8.22.0.tar.gz d54dd598bf05927a726deb38df31c6a255ba83ff1de57c5d1464dac3ed8f44a1

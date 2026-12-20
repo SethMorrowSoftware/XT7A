@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="742" height="455" viewBox="0 0 742 455"><defs><linearGradient id="band" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#102A5C"/><stop offset="1" stop-color="#071434"/></linearGradient></defs>
+<rect width="742" height="455" fill="#EDF1F5"/>
+<rect width="742" height="96" fill="url(#band)"/>
+<rect y="96" width="742" height="4" fill="#F59E26"/>
+<image x="252.2" y="16" width="64" height="64" href="../xt7a-icon.png"/><text x="435.1" y="64" text-anchor="end" font-family="DejaVu Sans" font-weight="bold" font-size="46" fill="#FFFFFF">XT7</text><text x="435.1" y="64" font-family="DejaVu Sans" font-weight="bold" font-size="46" fill="#F59E26">-A</text></svg>

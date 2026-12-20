@@ -1,0 +1,79 @@
+on menuPick pWhich
+  put "menuPick=" & pWhich & cr after url "file:/tmp/mex-trace.log"
+  global gREVStackName
+  put revSelControls() into tObjects
+  switch pWhich
+  case "Property Inspector"
+    if revCardOpen()
+    then send "revBuildPropertyPalette" to stack "revTemplatePalette"
+    else send "revBuildPropertyPalette tObjects" to stack "revTemplatePalette"
+    break
+  case "Edit Script"
+    repeat for each line l in tObjects
+      edit script of l
+    end repeat
+    break
+  case "Cut"
+    cut
+    break
+  case "Copy"
+    copy
+    break
+  case "Paste"
+    set the defaultStack to gREVStackName
+    paste
+    break
+  case "Clear"
+    put empty into tNames
+    repeat for each line l in tObjects
+      put the name of l & cr after tNames
+    end repeat
+    delete last char of tNames
+    put "Are you sure you want to delete the following controls?" & cr & cr & tNames into tWarning
+    answer warning tWarning with "No" or "Yes"
+    if it is "Yes" then 
+      repeat for each line l in tObjects
+        delete l
+      end repeat
+    end if
+    break
+  case "Refresh"
+    revRefreshControls true, false
+    break
+  case "Export to file..."
+    put "export tObjects=" & tObjects & cr after url "file:/tmp/mex-trace.log"
+    put false into tDidExport
+    repeat for each line l in tObjects
+      if word 1 of l is among the items of "image,player" then
+        put true into tDidExport
+        put the short name of l into tName
+        if tName is empty then put "media" into tName
+        if word 1 of l is "image" then
+          if not (tName ends with ".png") then put ".png" after tName
+        else
+          if not (tName ends with ".mov") then put ".mov" after tName
+        if word 1 of l is "player" then
+          put the filename of l into tSrcFile
+          if there is a file tSrcFile then
+            ask file "Export media as:" with tName
+            if it is not empty then put url ("binfile:" & tSrcFile) into url ("binfile:" & it)
+          else
+            answer error l && "has no media file"
+          end if
+        else
+          ask file "Export media as:" with tName
+          if it is not empty then
+            put "  askfile it=" & it & cr after url "file:/tmp/mex-trace.log"
+            _internal media export l to it
+            put "  result=" & the result & cr after url "file:/tmp/mex-trace.log"
+            if the result is not empty then answer error the result
+          end if
+        end if
+      end if
+    end repeat
+    if not tDidExport then
+      answer "Export is only available for images and players (embedded audio/video use their own tabs)."
+    end if
+    break
+  end switch
+end menuPick

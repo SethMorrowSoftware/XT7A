@@ -1,0 +1,3 @@
+XT7-A (was OXTB7, now XT7-A) is the OpenXTalk 7 engine, kept going by the OpenXTalk community.
+
+Build your app's interface by dragging objects onto a card, add logic in xTalk, an English-like language, and change it while it runs. XT7-A opens and runs the stacks made with LiveCode Community 7 and OXT Lite 7, and builds standalone apps for Windows, macOS and Linux.

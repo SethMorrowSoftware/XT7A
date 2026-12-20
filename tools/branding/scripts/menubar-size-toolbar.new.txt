@@ -1,0 +1,10 @@
+command _revSizeToolbarButtons
+   -- was OXTB7, now XT7-A: the pictures of the toolbar and the spacing of
+   -- the toolbar and of the menus are set by stack "xt7aToolbar"
+   -- (libraries/xt7atoolbar.livecodescript); without it the toolbar keeps
+   -- the places this stack gives it
+   try
+      dispatch "xt7aToolbarSetup" to stack "xt7aToolbar"
+   catch tError
+   end try
+end _revSizeToolbarButtons

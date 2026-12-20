@@ -1,0 +1,68 @@
+<doc>
+	<legacy_id>9003</legacy_id>
+	<name>webDownloadPause</name>
+	<type>command</type>
+
+	<syntax>
+		<example>webDownloadPause jobID</example>
+	</syntax>
+
+	<synonyms>
+	</synonyms>
+
+	<summary>Suspends an in-progress engine download job.</summary>
+
+	<examples>
+<example>webDownloadPause tJobID</example>
+<example><p>on mouseUp</p><p>  webDownloadPause sCurrentDownload</p><p>end mouseUp</p></example>
+	</examples>
+
+	<history>
+		<introduced version="7.4.1">Added.</introduced>
+		<deprecated version=""></deprecated>
+		<removed version=""></removed>
+		
+		<experimental version=""></experimental>
+		<nonexperimental version=""></nonexperimental>
+	</history>
+
+	<objects>
+	</objects>
+
+	<platforms>
+		<mac/>
+		<windows/>
+		<linux/>
+	</platforms>
+
+	<classes>
+		<desktop/>
+		<server/>
+	</classes>
+
+	<security>
+		<network/>
+	</security>
+
+
+	<classification>
+		<category>Networks &amp; Communication</category>
+	</classification>
+
+	<references>
+		<command tag="webDownload">webDownload Command</command>
+		<command tag="webDownloadResume">webDownloadResume Command</command>
+		<command tag="webDownloadCancel">webDownloadCancel Command</command>
+		<function tag="webDownloadStatus">webDownloadStatus Function</function>
+	</references>
+
+	<description>
+	<p>Use the <b>webDownloadPause</b> command to temporarily suspend a download started with <command tag="webDownload">webDownload</command>.</p>
+
+	<p><b>Parameters:</b></p>
+	<p><i>jobID</i> - The job ID returned in <b>it</b> by the <command tag="webDownload">webDownload</command> command.</p>
+
+	<p><b>Comments:</b></p>
+	<p>The job's state becomes <i>paused</i>. The transfer stops between chunks; data already received is kept in the <i>&lt;file&gt;.oxtpart</i> sidecar. Use <command tag="webDownloadResume">webDownloadResume</command> to continue, or <command tag="webDownloadCancel">webDownloadCancel</command> to abort a paused job.</p>
+	</description>
+</doc>
