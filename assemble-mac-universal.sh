@@ -13,14 +13,20 @@
 # Output:
 #   mac-bin/                    merged universal engine+external set
 #   XT7-A-mac/xt7a.app          the packaged IDE
-#   ~/Desktop/XT7-A-<version>-universal.dmg
 #   ~/Desktop/XT7A-Mac-intel.dmg / XT7A-Mac-ARM.dmg   per-arch release DMGs
+#   ~/Desktop/XT7-A-<version>-universal.dmg         (only with UNIVERSAL_DMG=1)
 #
 # Usage:
 #   bash assemble-mac-universal.sh
 #
 # Override the defaults with:
 #   X64_RELEASE=... ARM_RELEASE=... DMG_DIR=... bash assemble-mac-universal.sh
+#
+# Release notes:
+#   - The version comes from the "version" file (BUILD_*_VERSION). Bump
+#     BUILD_POINT_VERSION + BUILD_REVISION for the next release (7.4.4).
+#   - Releases ship the two per-arch DMGs; the combined universal DMG is
+#     opt-in (UNIVERSAL_DMG=1) and off by default.
 
 set -e
 
@@ -192,22 +198,24 @@ step "AD-HOC CODESIGN"
 sign_app "$APP"
 
 # ---------------------------------------------------------------------------
-# 6. DMG on the user's Desktop
+# 6. Universal DMG on the user's Desktop (opt-in — releases ship per-arch)
 # ---------------------------------------------------------------------------
-step "DMG"
-VERSION="$(sed -n 's/.*= *//p' version 2>/dev/null | head -1 | tr -d ' \n')"
-[ -n "$VERSION" ] || VERSION="universal"
-DMG="$DMG_DIR/XT7-A-${VERSION}-universal.dmg"
-rm -f "$DMG"
-hdiutil create -volname "XT7-A" -srcfolder "$PKG_DIR" -ov -format UDZO "$DMG" >/dev/null
-echo "  DMG: $DMG ($(du -h "$DMG" | cut -f1))"
+DMG=""
+if [ "${UNIVERSAL_DMG:-0}" = "1" ]; then
+    step "DMG"
+    VERSION="$(sed -n 's/.*= *//p' version 2>/dev/null | head -1 | tr -d ' \n')"
+    [ -n "$VERSION" ] || VERSION="universal"
+    DMG="$DMG_DIR/XT7-A-${VERSION}-universal.dmg"
+    rm -f "$DMG"
+    hdiutil create -volname "XT7-A" -srcfolder "$PKG_DIR" -ov -format UDZO "$DMG" >/dev/null
+    echo "  DMG: $DMG ($(du -h "$DMG" | cut -f1))"
+fi
 
 # ---------------------------------------------------------------------------
 # 7. Per-architecture DMGs for release downloads
 # ---------------------------------------------------------------------------
-# The universal DMG above runs on both Intel and Apple Silicon; these are
-# lipo-thinned single-arch copies for people who prefer a smaller download
-# labelled for their machine.
+# These are the release artifacts: lipo-thinned single-arch copies of the
+# packaged app, re-signed, one DMG per arch on the Desktop.
 step "PER-ARCH DMGs"
 for arch in x86_64 arm64; do
     [ "$arch" = "x86_64" ] && label="intel" || label="ARM"
@@ -233,6 +241,6 @@ done
 echo ""
 echo "=== ASSEMBLY COMPLETE ==="
 echo "  App: $APP"
-echo "  DMG (universal): $DMG"
+[ -n "$DMG" ] && echo "  DMG (universal): $DMG"
 echo "  DMG (intel):     $DMG_DIR/XT7A-Mac-intel.dmg"
 echo "  DMG (ARM):       $DMG_DIR/XT7A-Mac-ARM.dmg"
