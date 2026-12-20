@@ -1,3 +1,5 @@
+![XT7-A](.github/github-banner.jpeg)
+
 # XT7-A
 
 XT7-A is a free, open source xTalk development environment built on the
