@@ -18,10 +18,20 @@ XT7-A stays on the 7 engine on purpose. It has no widgets and no LiveCode
 Builder: the goal is a solid, fast, well-tested classic xTalk engine and
 IDE that keeps running the stacks people already have.
 
+<p align="center">
+  <a href="https://github.com/saracen36/XT7A/releases/latest">
+    <img src="https://img.shields.io/badge/DOWNLOAD-Latest%20Release-brightgreen?style=for-the-badge&logo=github"
+         alt="Download latest release" height="50">
+  </a>
+</p>
+
 ## Status
 
-XT7-A is at the start of its work. This repository holds the source as it
-was handed over; there is no XT7-A release yet. The work ahead:
+The first release is out:
+[XT7-A 7.4.3 for macOS](https://github.com/saracen36/XT7A/releases/latest)
+— Intel (macOS 10.9 and later), Apple Silicon (macOS 11 and later), and a
+universal build that runs natively on both. Builds for the other platforms
+are still to come. The work ahead:
 
 - Reproducible builds and continuous integration on Windows, macOS and
   Linux.
