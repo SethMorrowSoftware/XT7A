@@ -4199,8 +4199,8 @@ void MCButton::setmenuhistory(int2 newline)
         // it gives garbage (and crashes in 7.0)
         if (MCNameIsEmpty(menuname) && menuhistory != oldline && !(state & CS_MFOCUSED) && t_ntabs > 0 && menuhistory > 0)
 		{
-			MCValueRef t_menuhistory = nil;
-			MCValueRef t_oldline = nil;
+			MCValueRef t_menuhistory = kMCEmptyString;
+			MCValueRef t_oldline = kMCEmptyString;
 			/* UNCHECKED */ MCArrayFetchValueAtIndex(tabs, menuhistory, t_menuhistory);
 			/* UNCHECKED */ MCArrayFetchValueAtIndex(tabs, oldline, t_oldline);
 			message_with_valueref_args(MCM_menu_pick, t_menuhistory, t_oldline);
