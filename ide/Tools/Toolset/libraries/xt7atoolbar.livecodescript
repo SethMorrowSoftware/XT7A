@@ -782,6 +782,7 @@ function xt7aTmColours
       end if
       put xt7aTmGrey(tBase - 14) into tA["head"]
       put xt7aTmGrey(tBase - 20) into tA["headLine"]
+      put "190,190,190" into tA["headText"]
       put xt7aTmGrey(tBase - 12) into tA["pillOff"]
       put "190,190,190" into tA["pillText"]
       put xt7aTmAccent() into tA["pillOn"]
@@ -792,8 +793,9 @@ function xt7aTmColours
       put xt7aTmGrey(tBase - 14) into tA["field"]
       put xt7aTmGrey(tBase + 24) into tA["border"]
    else
-      put "15,23,42" into tA["head"]
-      put "30,41,59" into tA["headLine"]
+      put "214,222,233" into tA["head"]
+      put "203,213,225" into tA["headLine"]
+      put "30,41,59" into tA["headText"]
       put "30,41,59" into tA["pillOff"]
       put "203,213,225" into tA["pillText"]
       put xt7aTmAccent() into tA["pillOn"]
@@ -1283,7 +1285,7 @@ private command xt7aTmLayout pCard
    put kTmPad + 80 into tX
    set the points of graphic "xt7aTmEditMark" of tGroup to tX - 3 & comma & tY - 6 & return & tX + 5 & comma & tY + 1 & return & tX + 1 & comma & tY + 2 & return & tX + 3 & comma & tY + 6 & return & tX + 1 & comma & tY + 7 & return & tX - 1 & comma & tY + 3 & return & tX - 3 & comma & tY + 5 & return & tX - 3 & comma & tY - 6
    set the rect of button "xt7aTmMore" of tGroup to tWidth - kTmPad - 30, 10, tWidth - kTmPad, kTmHead - 10
-   set the textColor of button "xt7aTmMore" of tGroup to tA["pillText"]
+   set the textColor of button "xt7aTmMore" of tGroup to tA["headText"]
    -- the filter
    put kTmHead + 10 into tY
    set the rect of field "xt7aTmFilter" of tGroup to kTmPad, tY, tWidth - kTmPad, tY + 26
