@@ -1215,7 +1215,8 @@ Boolean MCButton::mdown(uint2 which)
 					if (starttab < t_ntabs && starttab + 1 != menuhistory
 					        && MCStringGetCharAtIndex((MCStringRef)t_tab, 0) != '(')
 					{
-						MCValueRef t_oldhist = nil;
+						// [[ XT7A ]] menuhistory may be 0 (no selected tab); keep a valid old arg
+						MCValueRef t_oldhist = kMCEmptyString;
 						/* UNCHECKED */ MCArrayFetchValueAtIndex(tabs, menuhistory, t_oldhist);
 						setmenuhistoryprop(starttab + 1);
 						// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
@@ -1471,7 +1472,8 @@ Boolean MCButton::mup(uint2 which, bool p_release)
 					        && starttab + 1 != menuhistory
 					        && MCStringGetCharAtIndex((MCStringRef)t_tab, 0) != '(')
 					{
-						MCValueRef t_oldhist = nil;
+						// [[ XT7A ]] menuhistory may be 0 (no selected tab); keep a valid old arg
+						MCValueRef t_oldhist = kMCEmptyString;
 						/* UNCHECKED */ MCArrayFetchValueAtIndex(tabs, menuhistory, t_oldhist);
 						setmenuhistoryprop(starttab + 1);
 						// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
@@ -4187,13 +4189,15 @@ void MCButton::setmenuhistory(int2 newline)
 		uindex_t t_ntabs;
 		t_ntabs = MCArrayGetCount(tabs);
 		uint2 oldline = menuhistory;
-		setmenuhistoryprop(MCU_max(MCU_min(newline, (int2)t_ntabs), 1));
+		// [[ XT7A ]] Tabbed buttons allow menuHistory 0 to mean "no selected tab"
+		int2 t_minhistory = (getstyleint(flags) == F_MENU && menumode == WM_TOP_LEVEL) ? 0 : 1;
+		setmenuhistoryprop(MCU_max(MCU_min(newline, (int2)t_ntabs), t_minhistory));
 		
         // SN-2014-09-03: [[ Bug 13328 ]] menupick should no be sent if there is a
         // menuname: the oldline belongs to the panel stack, and certainly doesn't match
         // the menustring of this button. At least, it would set a bad label, at worst,
         // it gives garbage (and crashes in 7.0)
-        if (MCNameIsEmpty(menuname) && menuhistory != oldline && !(state & CS_MFOCUSED) && t_ntabs > 0)
+        if (MCNameIsEmpty(menuname) && menuhistory != oldline && !(state & CS_MFOCUSED) && t_ntabs > 0 && menuhistory > 0)
 		{
 			MCValueRef t_menuhistory = nil;
 			MCValueRef t_oldline = nil;

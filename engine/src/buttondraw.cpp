@@ -1360,8 +1360,9 @@ void MCButton::drawtabs(MCDC *dc, MCRectangle &srect)
 
 
 			//some themes require that you draw tab pane first to avoid major hacks
+			// [[ XT7A ]] With menuHistory 0 (no selected tab) still draw the pane, on the first tab
 			if ((MCcurtheme->getthemepropbool( WTHEME_PROP_DRAWTABPANEFIRST) && i == 0) ||
-			        (i + 1 == menuhistory && !MCcurtheme->getthemepropbool( WTHEME_PROP_DRAWTABPANEFIRST)))
+			        ((i + 1 == menuhistory || (menuhistory == 0 && i == 0)) && !MCcurtheme->getthemepropbool( WTHEME_PROP_DRAWTABPANEFIRST)))
 			{
 				// MW-2010-04-26: [[ Bug ]] This rect was being computed with an extra pixel width
 				//   and height - 'compute_rect' treats corners as *inclusive*.
@@ -1372,6 +1373,8 @@ void MCButton::drawtabs(MCDC *dc, MCRectangle &srect)
 				getwidgetthemeinfo(tabpanelwinfo);
 				tabpanelwinfo.state = flags & F_DISABLED? WTHEME_STATE_DISABLED: 0;
 				MCWidgetTabPaneInfo inf;
+				inf.gap_start = 0;
+				inf.gap_length = 0;
 				if (i + 1 == menuhistory)
 				{
 					//tell tab pane where not to draw border for selected tab
