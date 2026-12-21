@@ -142,3 +142,9 @@ stack-decoder/bin/
 # local build machine config (never commit)
 /build-remote.local
 /build-remote-*.local
+
+# What a local run of the CI steps leaves behind
+/screens/
+/steamos-app/
+/steamos-user-app/
+/steamos-report/

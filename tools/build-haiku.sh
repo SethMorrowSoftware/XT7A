@@ -147,6 +147,12 @@ done
   ln -sf libatk-1.0.so libatk-1.0.so.0
   ln -sf libgdk-x11-2.0.so libgdk-x11-2.0.so.0
   ln -sf libgtk-x11-2.0.so libgtk-x11-2.0.so.0 )
+# and their licences, which go wherever the libraries go (GTK 2 and ATK are
+# under the LGPL, Xlibe under the MIT licence; thirdparty/licenses)
+mkdir -p "$LIB/licenses"
+for f in notices/gtk2.txt notices/atk.txt notices/xlibe.txt texts/LGPL-2.0.txt texts/LGPL-2.1.txt; do
+    cp "$ROOT/thirdparty/licenses/$f" "$LIB/licenses/"
+done
 
 # The engines' icon in Tracker and Deskbar
 RDEF="$ROOT/engine/rsrc/xt7a-icon.rdef"

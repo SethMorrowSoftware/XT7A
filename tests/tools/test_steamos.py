@@ -128,6 +128,46 @@ class Make(unittest.TestCase):
                 self.assertNotIn(libdir, f.read())
             # the Linux runtime itself is untouched
             self.assertFalse(os.path.exists(os.path.join(linux, 'lib')))
+            # and the libraries' licences go with them
+            self.assertTrue(os.path.isfile(os.path.join(target, 'lib', 'licenses', 'README.txt')))
+
+
+class Licences(unittest.TestCase):
+    def test_each_package_s_copyright_file_and_the_lgpl_texts_go_along(self):
+        with tempfile.TemporaryDirectory() as d:
+            docs = os.path.join(d, 'doc')
+            write(os.path.join(docs, 'libgtk2.0-0t64', 'copyright'), 'GTK notice')
+            write(os.path.join(docs, 'libxft2', 'copyright'), 'Xft notice')
+            texts = os.path.join(d, 'texts')
+            for name in sr.LICENCE_TEXTS:
+                write(os.path.join(texts, name), name)
+            owners = {'/l/libgtk-x11-2.0.so.0': 'libgtk2.0-0t64', '/l/libgdk-x11-2.0.so.0': 'libgtk2.0-0t64',
+                      '/l/libXft.so.2': 'libxft2', '/l/libmystery.so.1': None, '/l/libnodoc.so.1': 'nodoc'}
+            dest = os.path.join(d, 'lib', 'licenses')
+            written = sr.copy_licences(list(owners), dest, owner=owners.get, docs=docs, texts=texts)
+            self.assertEqual(sorted(written), sorted(
+                ['libgtk2.0-0t64.txt', 'libxft2.txt', 'README.txt'] + sr.LICENCE_TEXTS))
+            self.assertEqual(sorted(os.listdir(dest)), sorted(written))
+            with open(os.path.join(dest, 'libgtk2.0-0t64.txt')) as f:
+                self.assertEqual(f.read(), 'GTK notice')
+
+    def test_the_lgpl_texts_are_in_the_tree(self):
+        for name in sr.LICENCE_TEXTS:
+            self.assertTrue(os.path.isfile(os.path.join(sr.TEXTS, name)), name)
+
+    def test_the_package_is_read_from_dpkg_s_answer(self):
+        def run(answer, code=0):
+            def fake(cmd, **kw):
+                self.assertEqual(cmd[:2], ['dpkg-query', '-S'])
+                return mock.Mock(returncode=code, stdout=answer)
+            return fake
+        self.assertEqual(sr.owning_package('/x', run('libgtk2.0-0t64:amd64: /x\n')), 'libgtk2.0-0t64')
+        self.assertEqual(sr.owning_package('/x', run('zlib1g: /x\n')), 'zlib1g')
+        self.assertIsNone(sr.owning_package('/x', run('', 1)))
+
+        def no_dpkg(cmd, **kw):
+            raise FileNotFoundError('dpkg-query')
+        self.assertIsNone(sr.owning_package('/x', no_dpkg))
 
     def test_refuses_a_machine_without_gtk2(self):
         with tempfile.TemporaryDirectory() as d:
