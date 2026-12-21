@@ -190,7 +190,7 @@ class PrebuiltsTest(unittest.TestCase):
         os.environ.pop('XT7A_PREBUILTS_URL', None)
         self.assertEqual(
             prebuilts.asset_url('prebuilts-1', 'prebuilt-mac.tar.xz'),
-            'https://github.com/saracen36/XT7-A/releases/download/'
+            'https://github.com/saracen36/XT7A/releases/download/'
             'prebuilts-1/prebuilt-mac.tar.xz')
         os.environ['XT7A_PREBUILTS_URL'] = 'https://mirror.example/xt7a/'
         self.assertEqual(prebuilts.asset_url('x', 'a.tar.xz'),
@@ -228,7 +228,7 @@ class PrebuiltsTest(unittest.TestCase):
         req = prebuilts.asset_request('prebuilts-1', 'prebuilt-mac.tar.xz', 'secret',
                                       urlopen=self.fake_api(assets, seen))
         self.assertEqual(seen[0].full_url, 'https://api.github.com/repos/'
-                         'saracen36/XT7-A/releases/tags/prebuilts-1')
+                         'saracen36/XT7A/releases/tags/prebuilts-1')
         self.assertEqual(req.full_url, 'https://api.github.com/a/2')
         self.assertEqual(req.get_header('Accept'), 'application/octet-stream')
         # The token is sent to the API only, never along a redirect.

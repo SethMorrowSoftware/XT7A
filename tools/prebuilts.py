@@ -41,7 +41,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PREBUILT = os.path.join(ROOT, 'prebuilt')
 VERSIONS = os.path.join(PREBUILT, 'versions', 'xt7a')
-REPO = 'saracen36/XT7-A'
+REPO = 'saracen36/XT7A'
 
 # platform name -> folder under prebuilt/lib
 PLATFORMS = {
