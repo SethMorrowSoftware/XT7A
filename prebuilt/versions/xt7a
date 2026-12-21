@@ -5,6 +5,11 @@
 # for every platform, FreeBSD and Haiku now too, over prebuilts-1's ICU and
 # RISC-V libraries; licences are in prebuilt/licenses/.
 release prebuilts-3
+# Where the same assets also are: used only while this repository has no
+# release of that name (the "Mirror the prebuilt libraries" job of the
+# Prebuilt libraries workflow makes it). The checksums below are checked
+# wherever an asset comes from.
+source SethMorrowSoftware/OXTB7
 9d1dc2d489a4f6b64b9aaa34c217d12fd17ab935449e33ab770560bf23ecb5d7 prebuilt-freebsd-x86_64.tar.xz
 7d9763060cc346293adf72c776bcb84987b665ba3bbcc16fb11e809a45355a4b prebuilt-haiku-x86_64.tar.xz
 313145a3fcd324f44dedd478723f54970f35fea13522871fdef2fe6c0fd6da2d prebuilt-include.tar.xz

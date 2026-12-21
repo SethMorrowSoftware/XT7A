@@ -106,3 +106,24 @@ class DarkModeTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class MirrorPrebuiltsTest(unittest.TestCase):
+
+    def setUp(self):
+        self.text = read('mirror-prebuilts.yml')
+
+    def test_it_starts_only_by_hand(self):
+        on = self.text[self.text.index('\non:\n'):self.text.index('\npermissions:\n')]
+        self.assertEqual(on.split(), ['on:', 'workflow_dispatch:'])
+
+    def test_the_assets_are_checked_before_the_release_is_made(self):
+        body = '\n'.join(jobs(self.text)['mirror'])
+        self.assertLess(body.index('tools/prebuilts.py mirror dist'), body.index('gh release create'))
+        # the download step gets no token: the source's release is public
+        step = body[body.index('Download and check every asset'):body.index('Publish the release')]
+        self.assertNotIn('GH_TOKEN', step)
+
+    def test_an_existing_release_is_left_alone(self):
+        body = '\n'.join(jobs(self.text)['mirror'])
+        self.assertEqual(body.count("if: steps.look.outputs.make == 'true'"), 2)

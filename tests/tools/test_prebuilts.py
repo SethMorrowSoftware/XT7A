@@ -242,6 +242,130 @@ class PrebuiltsTest(unittest.TestCase):
             prebuilts.asset_request('prebuilts-1', 'prebuilt-mac.tar.xz', 'secret',
                                     urlopen=self.fake_api([], []))
 
+    # -- the "source" line: another repository that holds the same assets
+
+    def source_setup(self, source_line='source other/Repo\n'):
+        """Assets packed into a folder, a versions file with a source line,
+        and urlopen replaced: this repository answers 404, other/Repo's
+        release URL serves the packed files. Returns the URLs asked for."""
+        src = self.make_source()
+        self.assets = os.path.join(self.tmp, 'assets')
+        sums = self.quiet(prebuilts.pack, src, self.assets)
+        self.versions = os.path.join(self.tmp, 'xt7a')
+        write(self.versions, 'release prebuilts-test\n' + source_line +
+              ''.join('%s %s\n' % (h, n) for n, h in sorted(sums.items())))
+        os.environ.pop('XT7A_PREBUILTS_URL', None)
+        saved = {k: os.environ.pop(k, None) for k in ('GH_TOKEN', 'GITHUB_TOKEN')}
+        asked = []
+        real = prebuilts.urllib.request.urlopen
+
+        def urlopen(req):
+            asked.append(req)
+            prefix = 'https://github.com/other/Repo/releases/download/prebuilts-test/'
+            if req.full_url.startswith(prefix):
+                return open(os.path.join(self.assets, req.full_url[len(prefix):]), 'rb')
+            raise prebuilts.urllib.error.HTTPError(req.full_url, 404, 'Not Found', {}, None)
+
+        def restore():
+            prebuilts.urllib.request.urlopen = real
+            for k, v in saved.items():
+                os.environ.pop(k, None)
+                if v is not None:
+                    os.environ[k] = v
+        prebuilts.urllib.request.urlopen = urlopen
+        self.addCleanup(restore)
+        return asked
+
+    def test_the_source_line_is_read_and_must_be_owner_name(self):
+        path = os.path.join(self.tmp, 'v')
+        write(path, 'release prebuilts-1\nsource other/Repo\n' + 'a' * 64 + ' x.tar.xz\n')
+        self.assertEqual(prebuilts.read_source(path), 'other/Repo')
+        self.assertEqual(prebuilts.read_versions(path), ('prebuilts-1', {'x.tar.xz': 'a' * 64}))
+        write(path, 'release prebuilts-1\n')
+        self.assertIsNone(prebuilts.read_source(path))
+        for bad in ('https://example.org/x', 'other', 'other/', '/Repo', 'a/b/c', 'a/..', 'a b/c'):
+            write(path, 'release prebuilts-1\nsource %s\n' % bad)
+            with self.assertRaises(SystemExit, msg=bad):
+                prebuilts.read_source(path)
+
+    def test_the_committed_versions_file_reads(self):
+        if not os.path.exists(prebuilts.VERSIONS):
+            self.skipTest('no prebuilt/versions/xt7a yet')
+        source = prebuilts.read_source()
+        self.assertTrue(source is None or prebuilts._is_repo(source))
+
+    def test_a_release_this_repository_lacks_comes_from_the_source(self):
+        asked = self.source_setup()
+        dest = os.path.join(self.tmp, 'prebuilt')
+        self.quiet(prebuilts.fetch, ['linux-x86_64'], self.versions, dest)
+        self.assertTrue(os.path.isfile(os.path.join(dest, 'lib', 'linux', 'x86_64', 'libcurl.a')))
+        urls = [r.full_url for r in asked]
+        self.assertEqual(urls[0], 'https://github.com/saracen36/XT7A/releases/download/'
+                         'prebuilts-test/prebuilt-include.tar.xz')
+        self.assertEqual(urls[1], 'https://github.com/other/Repo/releases/download/'
+                         'prebuilts-test/prebuilt-include.tar.xz')
+
+    def test_the_token_never_goes_to_the_source(self):
+        asked = self.source_setup()
+        os.environ['GH_TOKEN'] = 'secret'
+        dest = os.path.join(self.tmp, 'prebuilt')
+        self.quiet(prebuilts.fetch, ['linux-x86_64'], self.versions, dest)
+        self.assertTrue(asked[0].full_url.startswith('https://api.github.com/repos/saracen36/XT7A/'))
+        from_source = [r for r in asked if '/other/Repo/' in r.full_url]
+        self.assertEqual(len(from_source), 2)
+        for r in from_source:
+            self.assertNotIn('Authorization', r.headers)
+            self.assertNotIn('Authorization', r.unredirected_hdrs)
+
+    def test_a_wrong_file_from_the_source_is_refused(self):
+        self.source_setup()
+        with open(os.path.join(self.assets, 'prebuilt-include.tar.xz'), 'ab') as f:
+            f.write(b'x')
+        dest = os.path.join(self.tmp, 'prebuilt')
+        with self.assertRaises(SystemExit) as caught:
+            self.quiet(prebuilts.fetch, ['linux-x86_64'], self.versions, dest)
+        self.assertIn('SHA-256', str(caught.exception))
+        self.assertFalse(os.path.exists(os.path.join(dest, 'include')))
+
+    def test_without_a_source_a_missing_release_is_an_error(self):
+        asked = self.source_setup(source_line='')
+        with self.assertRaises(SystemExit) as caught:
+            self.quiet(prebuilts.fetch, ['linux-x86_64'], self.versions,
+                       os.path.join(self.tmp, 'prebuilt'))
+        self.assertIn('not found', str(caught.exception))
+        self.assertEqual(len(asked), 1)
+
+    def test_an_error_other_than_not_found_is_not_hidden_by_the_source(self):
+        self.source_setup()
+
+        def urlopen(req):
+            raise prebuilts.urllib.error.HTTPError(req.full_url, 500, 'Server Error', {}, None)
+        prebuilts.urllib.request.urlopen = urlopen
+        with self.assertRaises(prebuilts.urllib.error.HTTPError):
+            self.quiet(prebuilts.fetch, ['linux-x86_64'], self.versions,
+                       os.path.join(self.tmp, 'prebuilt'))
+
+    def test_a_mirror_url_is_never_followed_by_the_source(self):
+        asked = self.source_setup()
+        os.environ['XT7A_PREBUILTS_URL'] = 'https://mirror.example/xt7a/'
+        with self.assertRaises(SystemExit):
+            self.quiet(prebuilts.fetch, ['linux-x86_64'], self.versions,
+                       os.path.join(self.tmp, 'prebuilt'))
+        self.assertEqual([r.full_url for r in asked],
+                         ['https://mirror.example/xt7a/prebuilt-include.tar.xz'])
+
+    def test_mirror_collects_every_asset_with_its_checksums(self):
+        self.source_setup()
+        out = os.path.join(self.tmp, 'mirror')
+        tag = self.quiet(prebuilts.mirror, out, self.versions)
+        self.assertEqual(tag, 'prebuilts-test')
+        _, sums = prebuilts.read_versions(self.versions)
+        self.assertEqual(sorted(os.listdir(out)), sorted(list(sums) + ['SHA256SUMS.txt']))
+        for name, expected in sums.items():
+            self.assertEqual(prebuilts.sha256(os.path.join(out, name)), expected)
+        with open(os.path.join(out, 'SHA256SUMS.txt'), encoding='utf-8') as f:
+            self.assertEqual(f.read(), ''.join('%s %s\n' % (h, n) for n, h in sorted(sums.items())))
+
     def test_the_token_comes_from_gh_token_or_github_token(self):
         saved = {k: os.environ.pop(k, None) for k in ('GH_TOKEN', 'GITHUB_TOKEN')}
 
