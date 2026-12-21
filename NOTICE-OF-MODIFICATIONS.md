@@ -29,4 +29,6 @@ to do with the previous maintainer Seth.
   modified them from LiveCode Community and says so at the top of each
   file; its history shows those changes.
 - **Other projects' libraries** in `thirdparty/` keep their own licences.
-  Changes to them are listed in the history in the same way.
+  Changes to them are listed in the history in the same way. The ones kept
+  as built binaries, unchanged, are listed with their licences in
+  `thirdparty/licenses/README.md`.
