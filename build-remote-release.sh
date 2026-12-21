@@ -18,6 +18,14 @@ set -e
 MAC_HOST="build@10.255.255.254"
 LOCAL_TREE="/home/user/CascadeProjects/Livecode-Community-7.4.1"
 REMOTE_TREE="/Users/xtdev/Cascade/Livecode-Community-7.4.1"
+
+
+# Local overrides — real hosts/paths go in untracked *.local files (gitignored).
+_d="$(cd "$(dirname "$0")" && pwd)"
+[ -f "$_d/build-remote.local" ] && . "$_d/build-remote.local"
+[ -f "$_d/$(basename "$0" .sh).local" ] && . "$_d/$(basename "$0" .sh).local"
+unset _d
+
 REMOTE_SCRIPT="build-release.sh"
 OUTPUT_APP="_build/mac/Release/xt7a.app"
 

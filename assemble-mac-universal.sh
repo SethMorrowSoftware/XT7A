@@ -66,10 +66,10 @@ fat_file() {
     # fat_file <x64-path> <arm-path> <out-path>
     if file "$1" | grep -q "Mach-O"; then
         if file "$2" | grep -q "Mach-O"; then
-            lipo -create "$1" "$2" -output "$3" 2>/dev/null || {
-                echo "  WARNING: can't lipo $(basename "$1") (legacy single-arch payload) — keeping x86_64"
+            if ! t_lipo_err=$(lipo -create "$1" "$2" -output "$3" 2>&1); then
+                echo "  WARNING: can't lipo $(basename "$1") — keeping x86_64 (lipo: $t_lipo_err)"
                 cp "$1" "$3"
-            }
+            fi
         else
             echo "  WARNING: no arm64 counterpart for $(basename "$1") — keeping x86_64"
             cp "$1" "$3"

@@ -28,6 +28,14 @@ MAC_HOST="dev@10.255.255.25"
 SSH_KEY="$HOME/.ssh/mac_vm_key"
 LOCAL_TREE="/home/user/CascadeProjects/Livecode-Community-7.4.1"
 REMOTE_TREE="Desktop/Livecode-Community-7.4.1-mac32-build"   # relative to ~
+
+
+# Local overrides — real hosts/paths go in untracked *.local files (gitignored).
+_d="$(cd "$(dirname "$0")" && pwd)"
+[ -f "$_d/build-remote.local" ] && . "$_d/build-remote.local"
+[ -f "$_d/$(basename "$0" .sh).local" ] && . "$_d/$(basename "$0" .sh).local"
+unset _d
+
 REMOTE_SCRIPT="build-mac32.sh"
 OUTPUT_APP="_build/mac32/Release/xt7a.app"
 
