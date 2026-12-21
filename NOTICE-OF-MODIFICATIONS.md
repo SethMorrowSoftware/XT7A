@@ -9,11 +9,16 @@ so.
 Picked up by saracen36, and a fork made: an independent fork, now nothing
 to do with the previous maintainer Seth.
 
-- **What changed, and when.** This repository's Git history starts with
-  LiveCode Community 7.1.4 unmodified (its first commit), followed by OXT
-  Lite 7 as one commit (Tom Perry's changes, made up to November 2026),
-  then OXTB7's own changes (from December 2026), and then XT7-A's.
-  `git diff` between any of them shows the modifications exactly.
+- **What changed, and when.** This repository was imported as a snapshot,
+  so its own Git history covers XT7-A's changes only. The lineage is:
+  LiveCode Community 7.1.4 (github.com/livecode/livecode tree/7.1.4),
+  then Tom Perry's OXT Lite 7 (distributed as source snapshots; the
+  OpenXTalk project mirrors the Lite line at
+  github.com/openxtalk/OpenXTalk-Lite), then OXTB7's own changes (from
+  December 2026; its development history is in
+  github.com/SethMorrowSoftware/OXTB7), and then XT7-A. `git diff`
+  between the corresponding trees in those places shows the
+  modifications exactly.
 - **Files that came from LiveCode Community** and differ from it were
   modified for OXT Lite 7 (up to 2026), OXTB7 (2026) or XT7-A (2026
   onwards). This includes the IDE's binary stacks (`.livecode`, `.rev`),

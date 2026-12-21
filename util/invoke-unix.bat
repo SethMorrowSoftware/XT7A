@@ -1,8 +1,10 @@
 @echo off
 REM Modified from LiveCode Community. This copy, XT7-A's (was OXTB7, now
 REM XT7-A) (https://github.com/saracen36/XT7A), has changes by
-REM Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
-REM was OXTB7, now XT7-A took it from there unchanged, so that builds can use Git for
+REM Seth Morrow (2026); see OpenXTalk-Beyond's history
+REM (github.com/SethMorrowSoftware/OpenXTalk-Beyond) for what
+REM changed.
+REM XT7-A took it from there unchanged, so that builds can use Git for
 REM Windows' bash when there is no Cygwin.
 
 REM This batch file forwards commands to a Unix-like shell

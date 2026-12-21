@@ -5,7 +5,8 @@
 # Modified from LiveCode Community. This copy, XT7-A's (was OXTB7, now
 # XT7-A) (https://github.com/saracen36/XT7A), has changes by
 # Seth Morrow (2026), docmeth02 (2026), Mark Wieder (2026) and
-# Emily-Elizabeth Howard (2026); its Git history and CHANGELOG.md say what
+# Emily-Elizabeth Howard (2026); see OpenXTalk-Beyond's
+# history (github.com/SethMorrowSoftware/OpenXTalk-Beyond) for what
 # changed.
 
 import re

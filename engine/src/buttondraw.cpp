@@ -1293,10 +1293,15 @@ void MCButton::drawtabs(MCDC *dc, MCRectangle &srect)
 
 	MCPoint p[10];  //polygon for each tab
 	MCPoint box[6]; //polygon for outline the entire tab box
+	// [[ XT7A ]] The reworked corner/edge geometry below only applies to
+	//   buttons that opt in via the xt7aAllowMenuHistoryZero custom
+	//   property; other buttons draw exactly as upstream.
+	bool t_xt7a_tabs;
+	t_xt7a_tabs = xt7aMenuHistoryZeroAllowed();
 	// [[ XT7A ]] With menuHistory 0 no tab is selected: default the pane's
 	//   top-edge gap to empty so the frame closes (normally set by the
 	//   selected tab below)
-	int2 topx = srect.x + 2;
+	int2 topx = t_xt7a_tabs ? srect.x + 2 : 0;
 	uint2 topwidth = 0;
 	uint2 theight = fascent + 10;
 	uint2 theightfortabpane = theight;
@@ -1553,29 +1558,47 @@ void MCButton::drawtabs(MCDC *dc, MCRectangle &srect)
 					p[2].x = curx + 2;
 					// [[ XT7A ]] end the top edge where the corner begins, mirroring
 					//   the left side (was curx + twidth — 1px overhang)
-					p[3].x = curx + twidth - 1;
+					p[3].x = t_xt7a_tabs ? curx + twidth - 1 : curx + twidth;
 					p[0].y = srect.y + theight;
 
 					p[1].y = srect.y + 2;
 					p[2].y = p[3].y = srect.y;
 					dc->drawlines(p, 4);
-					// [[ XT7A ]] carry the top-right corner into the right edge
-					//   (upstream left it to a black pixel — invisible in Dark)
-					p[0].x = curx + twidth - 1;
-					p[0].y = srect.y;
-					p[1].x = p[2].x = curx + twidth + 1;
-					p[1].y = srect.y + 2;
-					p[2].y = srect.y + theight;
-					setforeground(dc, DI_BOTTOM, False);
-					dc->drawlines(p, 3);
-					p[0].x = curx + twidth + 1;
-					p[0].y = srect.y + 2;
-					p[1].x = p[2].x = curx + twidth + 2;
-					p[1].y = srect.y + 3;
-					p[2].y = srect.y + theight;
-					dc->setforeground(dc->getblack());
-					dc->setfillstyle(FillSolid, nil, 0, 0);
-					dc->drawlines(p, 3);
+					if (t_xt7a_tabs)
+					{
+						// [[ XT7A ]] carry the top-right corner into the right edge
+						//   (upstream left it to a black pixel — invisible in Dark)
+						p[0].x = curx + twidth - 1;
+						p[0].y = srect.y;
+						p[1].x = p[2].x = curx + twidth + 1;
+						p[1].y = srect.y + 2;
+						p[2].y = srect.y + theight;
+						setforeground(dc, DI_BOTTOM, False);
+						dc->drawlines(p, 3);
+						p[0].x = curx + twidth + 1;
+						p[0].y = srect.y + 2;
+						p[1].x = p[2].x = curx + twidth + 2;
+						p[1].y = srect.y + 3;
+						p[2].y = srect.y + theight;
+						dc->setforeground(dc->getblack());
+						dc->setfillstyle(FillSolid, nil, 0, 0);
+						dc->drawlines(p, 3);
+					}
+					else
+					{
+						p[0].x = p[1].x = curx + twidth + 1;
+						p[0].y = srect.y + 2;
+						p[1].y = srect.y + theight;
+						setforeground(dc, DI_BOTTOM, False);
+						dc->drawlines(p, 2);
+						p[2].x = ++p[1].x;
+						p[2].y = p[1].y;
+						p[0].y--;
+						p[1].y = p[0].y + 1;
+						dc->setforeground(dc->getblack());
+						dc->setfillstyle(FillSolid, nil, 0, 0);
+						dc->drawlines(p, 3);
+					}
 				}
 
 				else
@@ -1584,7 +1607,7 @@ void MCButton::drawtabs(MCDC *dc, MCRectangle &srect)
 					p[2].x = curx + 4;
 					// [[ XT7A ]] end the top edge where the corner begins, mirroring
 					//   the left side (was curx + twidth - 1 — 1px overhang)
-					p[3].x = curx + twidth - 2;
+					p[3].x = t_xt7a_tabs ? curx + twidth - 2 : curx + twidth - 1;
 					p[0].y = srect.y + theight - 1;
 					p[1].y = srect.y + 4;
 					p[2].y = p[3].y = srect.y + 2;
@@ -1599,24 +1622,42 @@ void MCButton::drawtabs(MCDC *dc, MCRectangle &srect)
 						dc->drawlines(p, 4);
 					if (i + 2 != menuhistory)
 					{
-						// [[ XT7A ]] carry the top-right corner into the right
-						//   edge (upstream left it to a black pixel — invisible
-						//   in Dark)
-						p[0].x = curx + twidth - 2;
-						p[0].y = srect.y + 2;
-						p[1].x = p[2].x = curx + twidth;
-						p[1].y = srect.y + 4;
-						p[2].y = srect.y + theight - 1;
-						setforeground(dc, DI_BOTTOM, False);
-						dc->drawlines(p, 3);
-						p[0].x = curx + twidth;
-						p[0].y = srect.y + 3;
-						p[1].x = p[2].x = curx + twidth + 1;
-						p[1].y = srect.y + 4;
-						p[2].y = srect.y + theight - 1;
-						dc->setforeground(dc->getblack());
-						dc->setfillstyle(FillSolid, nil, 0, 0);
-						dc->drawlines(p, 3);
+						if (t_xt7a_tabs)
+						{
+							// [[ XT7A ]] carry the top-right corner into the right
+							//   edge (upstream left it to a black pixel — invisible
+							//   in Dark)
+							p[0].x = curx + twidth - 2;
+							p[0].y = srect.y + 2;
+							p[1].x = p[2].x = curx + twidth;
+							p[1].y = srect.y + 4;
+							p[2].y = srect.y + theight - 1;
+							setforeground(dc, DI_BOTTOM, False);
+							dc->drawlines(p, 3);
+							p[0].x = curx + twidth;
+							p[0].y = srect.y + 3;
+							p[1].x = p[2].x = curx + twidth + 1;
+							p[1].y = srect.y + 4;
+							p[2].y = srect.y + theight - 1;
+							dc->setforeground(dc->getblack());
+							dc->setfillstyle(FillSolid, nil, 0, 0);
+							dc->drawlines(p, 3);
+						}
+						else
+						{
+							p[0].x = p[1].x = curx + twidth;
+							p[0].y = srect.y + 4;
+							p[1].y = srect.y + theight - 1;
+							setforeground(dc, DI_BOTTOM, False);
+							dc->drawlines(p, 2);
+							p[2].x = ++p[1].x;
+							p[2].y = p[1].y;
+							p[0].y--;
+							p[1].y = p[0].y + 1;
+							dc->setforeground(dc->getblack());
+							dc->setfillstyle(FillSolid, nil, 0, 0);
+							dc->drawlines(p, 3);
+						}
 					}
 				}
 			}

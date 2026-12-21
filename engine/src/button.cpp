@@ -4161,6 +4161,29 @@ void MCButton::setmenuhistoryprop(int2 newline)
 	signallisteners(P_MENU_HISTORY);
 }
 
+// [[ XT7A ]] Tabbed buttons allow menuHistory 0 to mean "no selected tab",
+//   but only when the button opts in through its xt7aAllowMenuHistoryZero
+//   custom property; other buttons keep the original clamp to 1.
+bool MCButton::xt7aMenuHistoryZeroAllowed(void)
+{
+	MCNewAutoNameRef t_prop_name;
+	/* UNCHECKED */ MCNameCreateWithCString("xt7aAllowMenuHistoryZero", &t_prop_name);
+
+	MClockmessages++;
+	MCExecValue t_value;
+	MCExecContext ctxt(nil, nil, nil);
+	bool t_fetched;
+	t_fetched = getcustomprop(ctxt, kMCEmptyName, *t_prop_name, t_value);
+	MClockmessages--;
+
+	if (!t_fetched)
+		return false;
+
+	bool t_allow_zero;
+	MCExecTypeConvertAndReleaseAlways(ctxt, t_value . type, &t_value, kMCExecValueTypeBool, &t_allow_zero);
+	return !ctxt . HasError() && t_allow_zero;
+}
+
 void MCButton::setmenuhistory(int2 newline)
 {
 	// I.M. [[bz 9603]] if there is no menu, then return
@@ -4189,26 +4212,9 @@ void MCButton::setmenuhistory(int2 newline)
 		uindex_t t_ntabs;
 		t_ntabs = MCArrayGetCount(tabs);
 		uint2 oldline = menuhistory;
-		// [[ XT7A ]] Tabbed buttons allow menuHistory 0 to mean "no selected tab",
-		//   but only when the button opts in through its xt7aAllowMenuHistoryZero
-		//   custom property; other buttons keep the original clamp to 1.
 		int2 t_minhistory = 1;
-		if (getstyleint(flags) == F_MENU && menumode == WM_TOP_LEVEL)
-		{
-			MCNewAutoNameRef t_prop_name;
-			/* UNCHECKED */ MCNameCreateWithCString("xt7aAllowMenuHistoryZero", &t_prop_name);
-
-			MClockmessages++;
-			MCExecValue t_value;
-			MCExecContext ctxt(nil, nil, nil);
-			getcustomprop(ctxt, kMCEmptyName, *t_prop_name, t_value);
-			MClockmessages--;
-
-			bool t_allow_zero;
-			MCExecTypeConvertAndReleaseAlways(ctxt, t_value . type, &t_value, kMCExecValueTypeBool, &t_allow_zero);
-			if (!ctxt . HasError() && t_allow_zero)
-				t_minhistory = 0;
-		}
+		if (getstyleint(flags) == F_MENU && menumode == WM_TOP_LEVEL && xt7aMenuHistoryZeroAllowed())
+			t_minhistory = 0;
 		setmenuhistoryprop(MCU_max(MCU_min(newline, (int2)t_ntabs), t_minhistory));
 		
         // SN-2014-09-03: [[ Bug 13328 ]] menupick should no be sent if there is a

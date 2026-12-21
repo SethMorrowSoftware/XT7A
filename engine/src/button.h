@@ -313,6 +313,10 @@ public:
 	void radio();
 	void setmenuhistory(int2 newline);
 	void setmenuhistoryprop(int2 newline);
+	// [[ XT7A ]] True when the button opts in to menuHistory 0 (and the
+	//   improved emulated-mode tab drawing) via its
+	//   xt7aAllowMenuHistoryZero custom property
+	bool xt7aMenuHistoryZeroAllowed(void);
 	uint2 getmousetab(int2 &curx);
 	void allocicons();
 	void freeicons();

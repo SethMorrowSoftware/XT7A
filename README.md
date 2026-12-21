@@ -27,8 +27,8 @@ IDE that keeps running the stacks people already have.
 
 ## Status
 
-The first release is out:
-[XT7-A 7.4.3 for macOS](https://github.com/saracen36/XT7A/releases/latest)
+The latest release:
+[XT7-A for macOS](https://github.com/saracen36/XT7A/releases/latest)
 — Intel (macOS 10.9 and later), Apple Silicon (macOS 11 and later), and a
 universal build that runs natively on both. Builds for the other platforms
 are still to come. The work ahead:
