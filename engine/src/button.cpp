@@ -4189,8 +4189,26 @@ void MCButton::setmenuhistory(int2 newline)
 		uindex_t t_ntabs;
 		t_ntabs = MCArrayGetCount(tabs);
 		uint2 oldline = menuhistory;
-		// [[ XT7A ]] Tabbed buttons allow menuHistory 0 to mean "no selected tab"
-		int2 t_minhistory = (getstyleint(flags) == F_MENU && menumode == WM_TOP_LEVEL) ? 0 : 1;
+		// [[ XT7A ]] Tabbed buttons allow menuHistory 0 to mean "no selected tab",
+		//   but only when the button opts in through its xt7aAllowMenuHistoryZero
+		//   custom property; other buttons keep the original clamp to 1.
+		int2 t_minhistory = 1;
+		if (getstyleint(flags) == F_MENU && menumode == WM_TOP_LEVEL)
+		{
+			MCNewAutoNameRef t_prop_name;
+			/* UNCHECKED */ MCNameCreateWithCString("xt7aAllowMenuHistoryZero", &t_prop_name);
+
+			MClockmessages++;
+			MCExecValue t_value;
+			MCExecContext ctxt(nil, nil, nil);
+			getcustomprop(ctxt, kMCEmptyName, *t_prop_name, t_value);
+			MClockmessages--;
+
+			bool t_allow_zero;
+			MCExecTypeConvertAndReleaseAlways(ctxt, t_value . type, &t_value, kMCExecValueTypeBool, &t_allow_zero);
+			if (!ctxt . HasError() && t_allow_zero)
+				t_minhistory = 0;
+		}
 		setmenuhistoryprop(MCU_max(MCU_min(newline, (int2)t_ntabs), t_minhistory));
 		
         // SN-2014-09-03: [[ Bug 13328 ]] menupick should no be sent if there is a

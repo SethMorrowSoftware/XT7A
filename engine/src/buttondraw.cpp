@@ -1293,7 +1293,10 @@ void MCButton::drawtabs(MCDC *dc, MCRectangle &srect)
 
 	MCPoint p[10];  //polygon for each tab
 	MCPoint box[6]; //polygon for outline the entire tab box
-	int2 topx = 0;
+	// [[ XT7A ]] With menuHistory 0 no tab is selected: default the pane's
+	//   top-edge gap to empty so the frame closes (normally set by the
+	//   selected tab below)
+	int2 topx = srect.x + 2;
 	uint2 topwidth = 0;
 	uint2 theight = fascent + 10;
 	uint2 theightfortabpane = theight;
@@ -1548,21 +1551,28 @@ void MCButton::drawtabs(MCDC *dc, MCRectangle &srect)
 					topwidth = twidth + 2;
 					p[0].x = p[1].x = curx;
 					p[2].x = curx + 2;
-					p[3].x = curx + twidth;
+					// [[ XT7A ]] end the top edge where the corner begins, mirroring
+					//   the left side (was curx + twidth — 1px overhang)
+					p[3].x = curx + twidth - 1;
 					p[0].y = srect.y + theight;
 
 					p[1].y = srect.y + 2;
 					p[2].y = p[3].y = srect.y;
 					dc->drawlines(p, 4);
-					p[0].x = p[1].x = curx + twidth + 1;
-					p[0].y = srect.y + 2;
-					p[1].y = srect.y + theight;
+					// [[ XT7A ]] carry the top-right corner into the right edge
+					//   (upstream left it to a black pixel — invisible in Dark)
+					p[0].x = curx + twidth - 1;
+					p[0].y = srect.y;
+					p[1].x = p[2].x = curx + twidth + 1;
+					p[1].y = srect.y + 2;
+					p[2].y = srect.y + theight;
 					setforeground(dc, DI_BOTTOM, False);
-					dc->drawlines(p, 2);
-					p[2].x = ++p[1].x;
-					p[2].y = p[1].y;
-					p[0].y--;
-					p[1].y = p[0].y + 1;
+					dc->drawlines(p, 3);
+					p[0].x = curx + twidth + 1;
+					p[0].y = srect.y + 2;
+					p[1].x = p[2].x = curx + twidth + 2;
+					p[1].y = srect.y + 3;
+					p[2].y = srect.y + theight;
 					dc->setforeground(dc->getblack());
 					dc->setfillstyle(FillSolid, nil, 0, 0);
 					dc->drawlines(p, 3);
@@ -1572,11 +1582,14 @@ void MCButton::drawtabs(MCDC *dc, MCRectangle &srect)
 				{
 					p[0].x = p[1].x = curx + 2;
 					p[2].x = curx + 4;
-					p[3].x = curx + twidth - 1;
+					// [[ XT7A ]] end the top edge where the corner begins, mirroring
+					//   the left side (was curx + twidth - 1 — 1px overhang)
+					p[3].x = curx + twidth - 2;
 					p[0].y = srect.y + theight - 1;
 					p[1].y = srect.y + 4;
 					p[2].y = p[3].y = srect.y + 2;
-					if (i == menuhistory)
+					// [[ XT7A ]] "tab after the selected one" — never true with menuHistory 0
+					if (menuhistory != 0 && i == menuhistory)
 					{
 						p[1].x++;
 						p[1].y--;
@@ -1586,15 +1599,21 @@ void MCButton::drawtabs(MCDC *dc, MCRectangle &srect)
 						dc->drawlines(p, 4);
 					if (i + 2 != menuhistory)
 					{
-						p[0].x = p[1].x = curx + twidth;
-						p[0].y = srect.y + 4;
-						p[1].y = srect.y + theight - 1;
+						// [[ XT7A ]] carry the top-right corner into the right
+						//   edge (upstream left it to a black pixel — invisible
+						//   in Dark)
+						p[0].x = curx + twidth - 2;
+						p[0].y = srect.y + 2;
+						p[1].x = p[2].x = curx + twidth;
+						p[1].y = srect.y + 4;
+						p[2].y = srect.y + theight - 1;
 						setforeground(dc, DI_BOTTOM, False);
-						dc->drawlines(p, 2);
-						p[2].x = ++p[1].x;
-						p[2].y = p[1].y;
-						p[0].y--;
-						p[1].y = p[0].y + 1;
+						dc->drawlines(p, 3);
+						p[0].x = curx + twidth;
+						p[0].y = srect.y + 3;
+						p[1].x = p[2].x = curx + twidth + 1;
+						p[1].y = srect.y + 4;
+						p[2].y = srect.y + theight - 1;
 						dc->setforeground(dc->getblack());
 						dc->setfillstyle(FillSolid, nil, 0, 0);
 						dc->drawlines(p, 3);
