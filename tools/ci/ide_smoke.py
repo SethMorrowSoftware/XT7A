@@ -243,7 +243,7 @@ on smokeToolbar
   -- and Run/Edit switch, with no restart
   set the cXt7aToolbarLook of stack "revPreferences" to "beyond"
   dispatch "xt7aSetToolbarLook" to stack "xt7aToolbar" with "beyond-green"
-  put "lookmodern" & tab & the result & tab & the filename of image id (the icon of button "Message Box" of card 1 of stack "revMenubar") of stack "revIcons" & tab & value("xt7aTmAccent()", stack "xt7aToolbar") & cr after tOut
+  put "lookmodern" & tab & the result & tab & the filename of image id (the icon of button "Message Box" of card 1 of stack "revMenubar") of stack "revIcons" & tab & value("xt7aTmAccent()", stack "xt7aToolbar") & tab & the accentColor & cr after tOut
   set the cXt7aToolbarLook of stack "revPreferences" to "orange"
   dispatch "xt7aSetToolbarLook" to stack "xt7aToolbar" with "green"
   put "lookswitch" & tab & the filename of image id (the icon of button "Message Box" of card 1 of stack "revMenubar") of stack "revIcons" & cr after tOut
@@ -388,7 +388,7 @@ def check_toolbar(report):
             tm_footer = f[1].strip() if len(f) > 1 else ''
             continue
         if f[0] == 'lookmodern':
-            look_modern = [x.replace('\\', '/') for x in f[1:]] + ['', '', '']
+            look_modern = [x.replace('\\', '/') for x in f[1:]] + ['', '', '', '']
             continue
         if f[0] == 'lookrestart':
             look_restart = f[1].strip() if len(f) > 1 else ''
@@ -464,8 +464,10 @@ def check_toolbar(report):
         problems.append('leaving the Beyond look did not wait for a restart (%r)' % look_restart)
     if look_modern is None:
         problems.append("the toolbar report has no change of Beyond's colour")
+    # the palette's accent: the system's accent colour where the engine
+    # gives one (xt7aTmAccent asks it first), otherwise hunter green's own
     elif (look_modern[0].strip() or green not in look_modern[1]
-          or look_modern[2].strip() != '53,138,81'):
+          or look_modern[2].strip() != (look_modern[3].strip() or '53,138,81')):
         problems.append("Beyond's look in hunter green did not show at once (%r)" % '|'.join(look_modern[:3]))
     if not modern or modern[0] == 'none':
         problems.append('the Tools palette is not laid out as Beyond\'s')

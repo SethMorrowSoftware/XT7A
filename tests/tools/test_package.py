@@ -444,6 +444,18 @@ class IdeSmokeToolbarTest(unittest.TestCase):
         self.assertEqual(ide_smoke.check_toolbar(toolbar_report(
             lookmodern='\tC:\\o\\toolbar-beyond-green\\m.png\t53,138,81')), [])
 
+    def test_the_palettes_accent_is_the_systems_where_there_is_one(self):
+        # xt7aTmAccent returns the accentColor when the engine has one
+        # (Linux under Xvfb: 75,105,131), and the look's colour otherwise
+        self.assertEqual(ide_smoke.check_toolbar(toolbar_report(
+            lookmodern='\t/o/resources/toolbar-beyond-green/m.png\t75,105,131\t75,105,131')), [])
+        self.assertEqual(ide_smoke.check_toolbar(toolbar_report(
+            lookmodern='\t/o/resources/toolbar-beyond-green/m.png\t53,138,81\t')), [])
+        self.assertEqual(ide_smoke.check_toolbar(toolbar_report(
+            lookmodern='\t/o/resources/toolbar-beyond-green/m.png\t53,138,81\t75,105,131')),
+            ["Beyond's look in hunter green did not show at once "
+             "('|/o/resources/toolbar-beyond-green/m.png|53,138,81')"])
+
     def test_a_look_that_does_not_switch_fails(self):
         report = toolbar_report(lookswitch_file='/o/Toolset/resources/toolbar/message-box.png')
         self.assertEqual(ide_smoke.check_toolbar(report),
