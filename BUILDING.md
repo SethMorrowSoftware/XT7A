@@ -164,6 +164,14 @@ them into `prebuilt/` (the build scripts do this for you;
 (for example `GH_TOKEN=$(gh auth token)`) the download goes through the
 GitHub API; CI passes its own token.
 
+`prebuilt/versions/xt7a` can also name, on a `source` line, another
+repository whose release of the same name holds the same assets. While this
+repository has no such release the assets come from there, checked against
+the same checksums. The **Mirror the prebuilt libraries** workflow (run by
+hand, once for each set) copies them into a release of this repository,
+after which the builds use that. `python3 tools/prebuilts.py mirror <folder>`
+does the download and the check alone.
+
 The current set, `prebuilts-3`, has OpenSSL 3.5 and Curl 8 built from their
 official sources (pinned by SHA-256 in `prebuilt/versions/sources`) by
 `tools/build_prebuilts.py`, which the **Prebuilt libraries** workflow runs

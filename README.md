@@ -50,22 +50,22 @@ script or stack does is kept out, or made opt-in.
 ## Where XT7-A comes from
 
 - **LiveCode Community 7.1.4** (2015), the GPLv3 edition of LiveCode by
-  LiveCode Ltd and its contributors. The first commit in this repository is
-  that release, unmodified, from
-  [github.com/livecode/livecode](https://github.com/livecode/livecode/tree/7.1.4)
-  with its `ide` and `thirdparty` submodules in place.
+  LiveCode Ltd and its contributors. That release is at
+  [github.com/livecode/livecode](https://github.com/livecode/livecode/tree/7.1.4),
+  with its `ide` and `thirdparty` submodules.
 - **OXT Lite 7** by Tom Perry, which carries 7.1.4 forward as version
   7.4.1: 64-bit and Apple Silicon macOS work, Linux on ARM and RISC-V,
   Haiku and FreeBSD ports, a PowerPC Mac OS X 10.4 port, `webDownload` and
-  other engine additions. The second commit is his work.
+  other engine additions.
 - **OXTB7** (OpenXTalk Beyond 7), the OpenXTalk community's continuation of
   OXT Lite 7 on the 7 engine -- was OXTB7, now XT7-A. saracen36 picked the
   project up and made this independent fork
   ([github.com/saracen36/XT7A](https://github.com/saracen36/XT7A)), which is
   now maintained separately from the previous maintainer.
 
-See [CREDITS.md](CREDITS.md) and
-[NOTICE-OF-MODIFICATIONS.md](NOTICE-OF-MODIFICATIONS.md).
+This repository began as a snapshot of that tree, so its own history holds
+XT7-A's changes only; [NOTICE-OF-MODIFICATIONS.md](NOTICE-OF-MODIFICATIONS.md)
+says where the earlier history is. See also [CREDITS.md](CREDITS.md).
 LiveCode's own README for this source is kept at
 [docs/history/README-LiveCode-7.md](docs/history/README-LiveCode-7.md).
 
@@ -102,4 +102,6 @@ Bug reports and pull requests are welcome here.
 XT7-A is free software under the GNU General Public License version 3, with
 the exception for OpenSSL and ATL that LiveCode Ltd granted; see
 [LICENSE](LICENSE). Third-party libraries in `thirdparty/` keep their own
-licences.
+licences: the ones built from source in their own folders, the bundled
+binaries in [thirdparty/licenses](thirdparty/licenses/README.md), and the
+prebuilt OpenSSL, Curl and ICU in [prebuilt/licenses](prebuilt/licenses/README.md).

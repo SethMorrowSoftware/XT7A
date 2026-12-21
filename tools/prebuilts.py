@@ -29,6 +29,15 @@ used to download through the GitHub API, which is the only way to reach the
 release while the repository is private; CI passes the workflow's own token.
 The token goes to api.github.com only, never to the address GitHub
 redirects the download to.
+
+A "source" line in prebuilt/versions/xt7a names another public repository
+whose release of the same name holds the same assets. When this repository
+has no such release, or its release lacks an asset, the asset is downloaded
+from there instead, without the token; the checksums are checked all the
+same, so a different file is refused. The "mirror" command copies the whole
+set from there for this repository's own release:
+
+    python3 tools/prebuilts.py mirror <out-folder>
 """
 
 import hashlib
@@ -36,6 +45,7 @@ import json
 import os
 import sys
 import tarfile
+import urllib.error
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -62,9 +72,10 @@ def asset_name(platform):
     return 'prebuilt-%s.tar.xz' % platform
 
 
-def read_versions(path=VERSIONS):
-    """Return (release tag, {asset name: sha256})."""
+def _read(path):
+    """Return (release tag, {asset name: sha256}, source repository or None)."""
     tag = None
+    source = None
     sums = {}
     with open(path, encoding='utf-8') as f:
         for line in f:
@@ -75,13 +86,33 @@ def read_versions(path=VERSIONS):
             value = value.strip()
             if key == 'release':
                 tag = value
+            elif key == 'source' and _is_repo(value):
+                source = value
             elif len(key) == 64 and all(c in '0123456789abcdef' for c in key) and value:
                 sums[value] = key
             else:
                 raise SystemExit('%s: cannot read the line %r' % (path, line))
     if tag is None:
         raise SystemExit('%s names no release' % path)
-    return tag, sums
+    return tag, sums, source
+
+
+def _is_repo(value):
+    """True for owner/name made of the characters GitHub allows in both."""
+    owner, slash, name = value.partition('/')
+    allowed = set('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.')
+    return bool(slash and owner and name and set(owner + name) <= allowed
+                and name not in ('.', '..'))
+
+
+def read_versions(path=VERSIONS):
+    """Return (release tag, {asset name: sha256})."""
+    return _read(path)[:2]
+
+
+def read_source(path=VERSIONS):
+    """The repository of the "source" line (owner/name), or None."""
+    return _read(path)[2]
 
 
 def sha256(path):
@@ -116,10 +147,18 @@ def asset_url(tag, name):
     base = os.environ.get('XT7A_PREBUILTS_URL')
     if base:
         return base.rstrip('/') + '/' + name
-    return 'https://github.com/%s/releases/download/%s/%s' % (REPO, tag, name)
+    return release_url(REPO, tag, name)
+
+
+def release_url(repo, tag, name):
+    return 'https://github.com/%s/releases/download/%s/%s' % (repo, tag, name)
 
 
 API = 'https://api.github.com'
+
+
+class MissingAsset(SystemExit):
+    """The release is there and does not hold the asset."""
 
 
 def github_token():
@@ -151,7 +190,7 @@ def asset_request(tag, name, token=None, urlopen=None):
     for asset in release.get('assets', []):
         if asset.get('name') == name:
             return _api_request(asset['url'], token, 'application/octet-stream')
-    raise SystemExit('release %s has no asset %s' % (tag, name))
+    raise MissingAsset('release %s has no asset %s' % (tag, name))
 
 
 def stamp_holds(stamp, expected, prebuilt):
@@ -170,7 +209,43 @@ def stamp_holds(stamp, expected, prebuilt):
     return all(os.path.isfile(os.path.join(prebuilt, *n.split('/'))) for n in lines[1:] if n)
 
 
-def fetch_asset(tag, name, expected, prebuilt=PREBUILT):
+def _save(req, path):
+    tmp = path + '.part'
+    with urllib.request.urlopen(req) as response, open(tmp, 'wb') as out:
+        while True:
+            block = response.read(1 << 20)
+            if not block:
+                break
+            out.write(block)
+    os.replace(tmp, path)
+
+
+def download(tag, name, path, source=None):
+    """Download asset name of release tag to path.
+
+    From this repository's release (or XT7A_PREBUILTS_URL). When the release
+    or the asset is not there and source names another repository, from that
+    repository's release of the same name, without the token.
+    """
+    try:
+        req = asset_request(tag, name, github_token())
+        print('%s: downloading %s' % (name, req.full_url))
+        _save(req, path)
+        return
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+        missing = 'HTTP 404'
+    except MissingAsset as e:
+        missing = str(e)
+    if not source or os.environ.get('XT7A_PREBUILTS_URL') or source.lower() == REPO.lower():
+        raise SystemExit('%s: not found (%s)' % (name, missing))
+    url = release_url(source, tag, name)
+    print('%s: not in %s (%s); downloading %s' % (name, REPO, missing, url))
+    _save(urllib.request.Request(url), path)
+
+
+def fetch_asset(tag, name, expected, prebuilt=PREBUILT, source=None):
     cache = os.path.join(prebuilt, 'downloads')
     os.makedirs(cache, exist_ok=True)
     stamp = os.path.join(cache, name + '.unpacked')
@@ -179,16 +254,7 @@ def fetch_asset(tag, name, expected, prebuilt=PREBUILT):
         return
     path = os.path.join(cache, name)
     if not (os.path.exists(path) and sha256(path) == expected):
-        req = asset_request(tag, name, github_token())
-        print('%s: downloading %s' % (name, req.full_url))
-        tmp = path + '.part'
-        with urllib.request.urlopen(req) as response, open(tmp, 'wb') as out:
-            while True:
-                block = response.read(1 << 20)
-                if not block:
-                    break
-                out.write(block)
-        os.replace(tmp, path)
+        download(tag, name, path, source)
     actual = sha256(path)
     if actual != expected:
         os.remove(path)
@@ -200,11 +266,31 @@ def fetch_asset(tag, name, expected, prebuilt=PREBUILT):
 
 
 def fetch(platforms, versions=VERSIONS, prebuilt=PREBUILT):
-    tag, sums = read_versions(versions)
+    tag, sums, source = _read(versions)
     for name in ['prebuilt-include.tar.xz'] + [asset_name(p) for p in platforms]:
         if name not in sums:
             raise SystemExit('%s is not in %s' % (name, versions))
-        fetch_asset(tag, name, sums[name], prebuilt)
+        fetch_asset(tag, name, sums[name], prebuilt, source)
+
+
+def mirror(out, versions=VERSIONS):
+    """Download every asset the versions file names into out, checked, and
+    write SHA256SUMS.txt beside them: the files of this repository's own
+    release of that name. Returns the release tag."""
+    tag, sums, source = _read(versions)
+    os.makedirs(out, exist_ok=True)
+    for name, expected in sorted(sums.items()):
+        path = os.path.join(out, name)
+        if not (os.path.exists(path) and sha256(path) == expected):
+            download(tag, name, path, source)
+        actual = sha256(path)
+        if actual != expected:
+            os.remove(path)
+            raise SystemExit('%s: SHA-256 is %s, expected %s' % (name, actual, expected))
+    with open(os.path.join(out, 'SHA256SUMS.txt'), 'w', encoding='utf-8', newline='\n') as f:
+        f.write(''.join('%s %s\n' % (h, n) for n, h in sorted(sums.items())))
+    print('%s: %d assets in %s' % (tag, len(sums), out))
+    return tag
 
 
 def _pack_filter(info):
@@ -252,6 +338,12 @@ def main(argv):
         return
     if len(argv) == 4 and argv[1] == 'pack':
         pack(argv[2], argv[3])
+        return
+    if len(argv) == 3 and argv[1] == 'mirror':
+        mirror(argv[2])
+        return
+    if len(argv) == 2 and argv[1] == 'release':
+        print(read_versions()[0])
         return
     print(__doc__)
     raise SystemExit(2)

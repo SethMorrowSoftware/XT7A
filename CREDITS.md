@@ -42,7 +42,10 @@ contributors.
 ## Third-party libraries
 
 The libraries in `thirdparty/` are the work of their own authors and keep
-their own licences, which are in each library's folder.
+their own licences, which are in each library's folder. The libraries kept
+there as built binaries (GTK 2, GLib, Pango, cairo, the X libraries and the
+rest) are listed, each with its authors' notice and licence, in
+[thirdparty/licenses](thirdparty/licenses/README.md).
 
 The prebuilt OpenSSL, Curl and ICU libraries that builds download (see
 [BUILDING.md](BUILDING.md)) are the work of the OpenSSL Project, Daniel

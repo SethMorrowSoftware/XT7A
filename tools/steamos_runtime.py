@@ -25,6 +25,12 @@ changes to that folder first).
 
 The build machine's libraries are used (CI installs libgtk2.0-0), so the
 runtime matches the engine it was built with.
+
+Those libraries are other projects' work, most of it under the LGPL, and a
+standalone passes them on: lib/licenses/ holds the copyright file of the
+package each one came from (Debian and Ubuntu keep it in
+/usr/share/doc/<package>/copyright) and the full LGPL texts those files
+name (thirdparty/licenses/texts).
 """
 
 import os
@@ -162,6 +168,55 @@ def relative_cache(cache_text, kept):
     return '\n'.join(out)
 
 
+def owning_package(path, run=subprocess.run):
+    """The Debian package that installed path, or None (no dpkg, or a file
+    no package owns)."""
+    for candidate in dict.fromkeys([path, os.path.realpath(path)]):
+        try:
+            result = run(['dpkg-query', '-S', candidate], stdout=subprocess.PIPE,
+                         stderr=subprocess.DEVNULL, universal_newlines=True)
+        except OSError:
+            return None
+        if result.returncode == 0 and result.stdout.strip():
+            # "libgtk2.0-0t64:amd64: /usr/lib/..."
+            return result.stdout.split(': ', 1)[0].split(':')[0].split(',')[0].strip()
+    return None
+
+
+LICENCE_TEXTS = ['LGPL-2.0.txt', 'LGPL-2.1.txt']
+TEXTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                     'thirdparty', 'licenses', 'texts')
+
+
+def copy_licences(paths, dest, owner=owning_package, docs='/usr/share/doc', texts=TEXTS):
+    """Put into dest the copyright file of the package of each of paths,
+    as <package>.txt, and the LGPL texts. Returns the files written."""
+    os.makedirs(dest)
+    written = []
+    for path in sorted(paths):
+        package = owner(path)
+        if not package or package + '.txt' in written:
+            continue
+        notice = os.path.join(docs, package, 'copyright')
+        if os.path.isfile(notice):
+            shutil.copyfile(notice, os.path.join(dest, package + '.txt'))
+            written.append(package + '.txt')
+    for name in LICENCE_TEXTS:
+        if os.path.isfile(os.path.join(texts, name)):
+            shutil.copyfile(os.path.join(texts, name), os.path.join(dest, name))
+            written.append(name)
+    with open(os.path.join(dest, 'README.txt'), 'w', encoding='utf-8', newline='\n') as f:
+        f.write('The libraries in this lib folder are not part of XT7-A. They are GTK 2 and\n'
+                'the libraries it needs, as the system this was built on had them, and each\n'
+                'is under its own licence: <package>.txt is the copyright file of the package\n'
+                'a library came from, and LGPL-2.0.txt and LGPL-2.1.txt are the licences most\n'
+                'of those files name. Their source is published by the distribution the\n'
+                'packages came from (Debian: https://sources.debian.org/, Ubuntu:\n'
+                'https://launchpad.net/ubuntu).\n')
+    written.append('README.txt')
+    return written
+
+
 def runtime_arch(package):
     linux = os.path.join(package, 'Runtime', 'Linux')
     if not os.path.isdir(linux):
@@ -217,6 +272,7 @@ def make(package, libdir=None):
     with open(os.path.join(lib, LOADER_DIR, 'loaders.cache'), 'w', encoding='utf-8',
               newline='\n') as f:
         f.write(relative_cache(text, kept))
+    copy_licences(list(libs.values()) + loaders, os.path.join(lib, 'licenses'))
     standalone = os.path.join(target, 'Standalone')
     os.chmod(standalone, os.stat(standalone).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     return target, sorted(libs), sorted(kept)

@@ -1,0 +1,70 @@
+# Makes this repository's own release of the prebuilt OpenSSL, Curl and ICU
+# libraries that prebuilt/versions/xt7a names, from the repository on that
+# file's "source" line (tools/prebuilts.py mirror). Every asset is checked
+# against its SHA-256 in that file before anything is published.
+#
+# Until the release exists, builds download the same assets from the source
+# repository (checked the same way), so nothing waits on this. Run it once
+# from the Actions tab; after that this repository depends on no other for
+# its builds. If the release is already there, it changes nothing.
+#
+# Safe: it starts only by hand, runs only this repository's own
+# tools/prebuilts.py, and holds contents: write to make the release.
+
+name: Mirror the prebuilt libraries
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-prebuilts
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    name: Mirror the prebuilt libraries
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Is the release already there
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(python3 tools/prebuilts.py release)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "The release $tag is already there: nothing to do."
+            echo make=false >> "$GITHUB_OUTPUT"
+          else
+            echo make=true >> "$GITHUB_OUTPUT"
+          fi
+
+      # Without the token: the assets come from the source repository's
+      # public release, and each is checked against prebuilt/versions/xt7a
+      - name: Download and check every asset
+        if: steps.look.outputs.make == 'true'
+        run: python3 tools/prebuilts.py mirror dist
+
+      - name: Publish the release
+        if: steps.look.outputs.make == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.look.outputs.tag }}
+        run: |
+          case "$TAG" in prebuilts-[0-9]*) ;; *) echo "release must be prebuilts-N"; exit 1 ;; esac
+          source="$(sed -n 's/^source //p' prebuilt/versions/xt7a)"
+          gh release create "$TAG" dist/*.tar.xz dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Prebuilt libraries $TAG" \
+            --notes "The prebuilt OpenSSL, Curl and ICU libraries named in prebuilt/versions/xt7a at $GITHUB_SHA, copied from the $TAG release of $source and checked against the SHA-256 of each asset (SHA256SUMS.txt). Their licences are in prebuilt/licenses/."
