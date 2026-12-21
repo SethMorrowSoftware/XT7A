@@ -1,3 +1,0 @@
-XML,revxml.so
-Revolution Zip,revzip.so
-Database,revdb.so

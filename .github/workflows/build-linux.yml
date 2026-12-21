@@ -3,6 +3,8 @@
 # folder with tools/package.py, starts that IDE under a virtual display
 # (tools/ci/ide_smoke.py), compiles its scripts and runs the IDE tests
 # with its engine (tools/ci/ide_checks.py), and keeps both as artifacts.
+# On x86_64 it also runs LiveCode 7's engine tests, tests/lcs
+# (tools/ci/lcs_tests.py).
 #
 # Ubuntu 24.04 with GCC 13, the toolchain OXT Lite 7's Linux builds used.
 # The prebuilt OpenSSL, Curl and ICU libraries come from the release named
@@ -114,6 +116,24 @@ jobs:
 
       - name: Check the build output and run the server smoke test
         run: python3 tools/ci/check_build_output.py linux-${{ matrix.arch }}-bin --server-test
+
+      # LiveCode 7's own engine tests (tests/lcs, about 320 test handlers in
+      # under a minute), with the standalone engine and -ui, against
+      # tools/ci/lcs-tests-baseline.txt. On x86_64, where they were first
+      # run and the baseline was made.
+      - name: LiveCode Script tests
+        if: matrix.arch == 'x86_64'
+        timeout-minutes: 20
+        run: python3 tools/ci/lcs_tests.py linux-${{ matrix.arch }}-bin/standalone-community --log lcs-tests.log
+
+      - name: Upload the LiveCode Script tests' log
+        if: failure() && matrix.arch == 'x86_64'
+        uses: actions/upload-artifact@v7
+        with:
+          name: lcs-tests-linux-${{ matrix.arch }}
+          path: lcs-tests.log
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Make the portable IDE folder
         run: python3 tools/package.py linux-${{ matrix.arch }}-bin --out XT7-A-linux-${{ matrix.arch }}

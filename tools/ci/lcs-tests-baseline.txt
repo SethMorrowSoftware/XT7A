@@ -1,0 +1,11 @@
+# LiveCode Script tests (tools/ci/lcs_tests.py): the tests of tests/lcs
+# known to fail with OXTB7's engines, one "<file>: <test>" per line, as the
+# runner names them; "? " before one: it may fail. Text after " #" is a
+# comment. Remove an entry once it passes (the check lists those).
+
+# Need the internet: they look up google-public-dns-a.google.com and open a
+# socket to www.livecode.com:80, and fail on a computer that cannot reach
+# them
+? core/network/network: TestNetwork4
+? core/network/network: TestNetwork5
+? core/network/network: TestNetwork13

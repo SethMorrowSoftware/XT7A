@@ -130,3 +130,15 @@ thirdparty/BSD/freebsd-sysroot/
 prebuilt/haiku-additional-support/haiku-cross/
 # 395MB - exceeds GitHub's 100MB file limit; upload as a release asset instead
 prebuilt/haiku-additional-support.tar.gz
+
+# Local run artifacts
+ide/environment_log.txt
+ide/Tools/Toolset/updates/tmp/
+
+# Standalone-runtime payloads: assembled from the engine builds by tools/package.py
+ide/Tools/Runtime/
+stack-decoder/bin/
+
+# local build machine config (never commit)
+/build-remote.local
+/build-remote-*.local
