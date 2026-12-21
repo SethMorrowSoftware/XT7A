@@ -2720,6 +2720,16 @@ public:
             uint2 count = SHELL_COUNT;
             while (count--)
             {
+                // OXTB7: the command's shell is reaped here too, as LiveCode
+                // 7.1.4 reaped it in its SIGCHLD handler. OXT Lite 7 left
+                // that to the GDK event loop, which never runs with -ui, so
+                // a command that had ended a moment after closing its
+                // output was taken for one still running: after a second
+                // it was killed and shell() said its exit status was -1
+                // (the script tests failed a random test now and then).
+                CheckProcesses();
+                if (MCprocesses[index].pid == 0)
+                    break;
                 if (MCscreen->wait(SHELL_INTERVAL, False, False))
                 {
                     if (MCprocesses[index].pid != 0)
@@ -3646,6 +3656,20 @@ public:
             MCS_alarm(CHECK_INTERVAL);
         return True;
 #endif /* MCS_poll_dsk_lnx */
+
+        // OXTB7: a child that has exited is reaped here when there is no
+        // display. The SIGCHLD handler leaves the reaping to the main loop
+        // (MC_checkprocesses_pending), and only the GDK event loop looked
+        // at that flag, so with -ui a process that had ended stayed in the
+        // openProcesses and a shell() waiting for its command to end saw
+        // it still running.
+#if defined(_LINUX_DESKTOP)
+        if (MCnoui && MC_checkprocesses_pending)
+        {
+            MC_checkprocesses_pending = 0;
+            CheckProcesses();
+        }
+#endif
 
         Boolean readinput = False;
         int4 n;

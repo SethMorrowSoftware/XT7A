@@ -100,3 +100,29 @@ class ShippedSmokeTestsTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class SmokeVersionTest(unittest.TestCase):
+    """tests/smoke/server-smoke.lc prints the version, so its .expected
+    names it: a version change that leaves that line behind fails every
+    platform's build (7.4.3 and 7.4.5 did), and this says so first."""
+
+    REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+
+    def test_the_server_smoke_test_expects_the_version_file_s_version(self):
+        version = None
+        with open(os.path.join(self.REPO, 'version'), encoding='utf-8') as f:
+            for line in f:
+                key, _, value = line.partition('=')
+                if key.strip() == 'BUILD_SHORT_VERSION':
+                    version = value.strip()
+        self.assertTrue(version, 'the version file has no BUILD_SHORT_VERSION')
+        smoke = os.path.join(self.REPO, 'tests', 'smoke')
+        with open(os.path.join(smoke, 'server-smoke.lc'), encoding='utf-8') as f:
+            puts = [l for l in f.read().splitlines() if l.startswith('put ')]
+        self.assertEqual(puts[1], 'put the version & cr',
+                         'the version is no longer the second line server-smoke.lc prints')
+        with open(os.path.join(smoke, 'server-smoke.expected'), encoding='utf-8') as f:
+            expected = f.read().splitlines()
+        self.assertEqual(expected[1], version,
+                         'tests/smoke/server-smoke.expected: line 2 must be the version in the version file')
